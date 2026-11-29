@@ -25,6 +25,7 @@ export function KineticsLabView({
   elapsedMin,
   chemistry,
   metrics,
+  theme,
 }) {
   const boundaryProfile = useMemo(
     () => computeBoundaryLayerProfile(metrics.cSat, metrics.dissolvedConc),
@@ -37,12 +38,12 @@ export function KineticsLabView({
   );
 
   const metalBars = [
-    { symbol: 'Li', name: 'Lithium (Li₂CO₃)', pct: metrics.liRecovery, color: '#38bdf8' },
+    { symbol: 'Li', name: 'Lithium (Li₂CO₃)', pct: metrics.liRecovery, color: 'var(--accent-secondary)' },
     ...(chemistry !== 'LFP'
       ? [
-          { symbol: 'Co', name: 'Kobalt (CoSO₄)', pct: metrics.coRecovery, color: '#a78bfa' },
-          { symbol: 'Mn', name: 'Mangan (MnSO₄)', pct: metrics.mnRecovery, color: '#fbbf24' },
-          { symbol: 'Ni', name: 'Nikel (NiSO₄)', pct: metrics.niRecovery, color: '#34d399' },
+          { symbol: 'Co', name: 'Kobalt (CoSO₄)', pct: metrics.coRecovery, color: 'var(--accent-violet)' },
+          { symbol: 'Mn', name: 'Mangan (MnSO₄)', pct: metrics.mnRecovery, color: 'var(--accent-warning)' },
+          { symbol: 'Ni', name: 'Nikel (NiSO₄)', pct: metrics.niRecovery, color: 'var(--accent-success)' },
         ]
       : []),
   ];
@@ -85,10 +86,10 @@ export function KineticsLabView({
       <section className="two-col">
         <div className="panel">
           <div className="panel-header">
-            <div className="panel-title">
-              <FlaskConical size={17} color="#34d399" />
+            <h2 className="panel-title">
+              <FlaskConical size={17} color="var(--accent-success)" />
               <span>Profil Gradien Konsentrasi Lapisan Batas (Hukum Fick I)</span>
-            </div>
+            </h2>
             <span className="panel-badge mono">J = −D · (dC/dx)</span>
           </div>
           <SpatialDiffusionChart
@@ -97,14 +98,15 @@ export function KineticsLabView({
             dissolvedConc={metrics.dissolvedConc}
             concGradient={metrics.concGradient}
             fickFlux={metrics.fickFlux}
+            theme={theme}
           />
-          <div style={{ marginTop: 10, fontSize: '0.76rem', color: '#94a3b8', lineHeight: 1.5 }}>
+          <div style={{ marginTop: 10, fontSize: '0.79rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
             Model lapisan difusi residu (<span className="mono">Ea_Li = 4,03 kJ/mol</span>) menunjukkan kemiringan{' '}
-            <span className="mono" style={{ color: '#34d399' }}>
+            <span className="mono" style={{ color: 'var(--accent-success)', fontWeight: 700 }}>
               dC/dx = {metrics.concGradient} g/L·mm
             </span>{' '}
             yang menggerakkan fluks{' '}
-            <span className="mono" style={{ color: '#38bdf8' }}>
+            <span className="mono" style={{ color: 'var(--accent-secondary)', fontWeight: 700 }}>
               J = {metrics.fickFlux} mmol/m²·s
             </span>
             . Ketika DES jenuh, kemiringan ini mendatar sehingga AI memicu injeksi pelarut segar.
@@ -113,17 +115,17 @@ export function KineticsLabView({
 
         <div className="panel">
           <div className="panel-header">
-            <div className="panel-title">
-              <Activity size={17} color="#fb7185" />
+            <h2 className="panel-title">
+              <Activity size={17} color="var(--accent-danger)" />
               <span>Kurva Termal Arrhenius: Viskositas DES vs Pemulihan Li</span>
-            </div>
+            </h2>
             <span className="panel-badge mono">Optimal: 75–88 °C</span>
           </div>
-          <ThermalSweepChart sweepData={sweepData} currentTempC={tempC} />
-          <div style={{ marginTop: 10, fontSize: '0.76rem', color: '#94a3b8', lineHeight: 1.5 }}>
+          <ThermalSweepChart sweepData={sweepData} currentTempC={tempC} theme={theme} />
+          <div style={{ marginTop: 10, fontSize: '0.79rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
             Penambahan air ({waterWtPct} wt%) memutus jaringan ikatan hidrogen berlebih pada DES Kolin Klorida–Asam Sitrat,
             menurunkan viskositas menjadi{' '}
-            <span className="mono" style={{ color: '#fbbf24' }}>
+            <span className="mono" style={{ color: 'var(--accent-warning)', fontWeight: 700 }}>
               {metrics.viscosityMpas} mPa·s
             </span>{' '}
             dan menaikkan koefisien difusi <span className="mono">D = {metrics.diffCoeff}×10⁻¹⁰ m²/s</span>.
@@ -134,10 +136,10 @@ export function KineticsLabView({
       <section className="two-col">
         <div className="panel">
           <div className="panel-header">
-            <div className="panel-title">
-              <Cpu size={17} color="#38bdf8" />
+            <h2 className="panel-title">
+              <Cpu size={17} color="var(--accent-primary)" />
               <span>Efisiensi Pemulihan Logam Kritis ({FEEDSTOCK_PROFILES[chemistry].label})</span>
-            </div>
+            </h2>
             <span className="panel-badge mono">Surrogate XGBoost R² = 94,9%</span>
           </div>
           {metalBars.map((m) => (
@@ -153,7 +155,7 @@ export function KineticsLabView({
                   className="progress-fill"
                   style={{
                     width: `${Math.min(100, m.pct)}%`,
-                    background: `linear-gradient(90deg, ${m.color}88, ${m.color})`,
+                    background: m.color,
                   }}
                 />
               </div>
@@ -169,10 +171,10 @@ export function KineticsLabView({
 
         <div className="panel">
           <div className="panel-header">
-            <div className="panel-title">
-              <Award size={17} color="#fbbf24" />
+            <h2 className="panel-title">
+              <Award size={17} color="var(--accent-warning)" />
               <span>Komparasi Teknologi Daur Ulang Baterai EV</span>
-            </div>
+            </h2>
           </div>
           <div style={{ overflowX: 'auto' }}>
             <table className="scada-table">
@@ -181,16 +183,16 @@ export function KineticsLabView({
                   <th>Parameter</th>
                   <th>Pirometalurgi</th>
                   <th>Hidro Konvensional</th>
-                  <th style={{ color: '#34d399' }}>LITHIO-AI (Aktif)</th>
+                  <th style={{ color: 'var(--accent-success)' }}>LITHIO-AI (Aktif)</th>
                 </tr>
               </thead>
               <tbody>
                 {comparisonRows.map((r) => (
                   <tr key={r.param}>
-                    <td style={{ fontWeight: 600, color: '#e2e8f0' }}>{r.param}</td>
-                    <td style={{ color: '#94a3b8' }}>{r.pyro}</td>
-                    <td style={{ color: '#cbd5e1' }}>{r.manualHydro}</td>
-                    <td className="mono" style={{ color: '#34d399', fontWeight: 600 }}>
+                    <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{r.param}</td>
+                    <td style={{ color: 'var(--text-muted)' }}>{r.pyro}</td>
+                    <td style={{ color: 'var(--text-secondary)' }}>{r.manualHydro}</td>
+                    <td className="mono" style={{ color: 'var(--accent-success)', fontWeight: 700 }}>
                       {r.lithio}
                     </td>
                   </tr>
@@ -250,14 +252,14 @@ export function ComplianceEconomicsView({ metrics, chemistry, tempC, triggerScen
       <section className="two-col">
         <div className="panel">
           <div className="panel-header">
-            <div className="panel-title">
+            <h2 className="panel-title">
               {metrics.interlockTriggered ? (
-                <ShieldAlert size={17} color="#f43f5e" />
+                <ShieldAlert size={17} color="var(--accent-danger)" />
               ) : (
-                <ShieldCheck size={17} color="#10b981" />
+                <ShieldCheck size={17} color="var(--accent-success)" />
               )}
               <span>Matriks Kepatuhan PP No. 22/2021 &amp; Interlock Zero-Spill</span>
-            </div>
+            </h2>
             <div style={{ display: 'flex', gap: 6 }}>
               <button className="btn btn-sm btn-danger" onClick={() => triggerScenario('EFFLUENT_SPIKE')}>
                 Uji Trip Interlock
@@ -281,14 +283,20 @@ export function ComplianceEconomicsView({ metrics, chemistry, tempC, triggerScen
               {complianceChecks.map((row) => (
                 <tr key={row.name}>
                   <td style={{ fontWeight: 500 }}>{row.name}</td>
-                  <td className="mono" style={{ color: row.ok ? '#f1f5f9' : '#fda4af', fontWeight: 700 }}>
+                  <td
+                    className="mono"
+                    style={{ color: row.ok ? 'var(--text-primary)' : 'var(--accent-danger)', fontWeight: 700 }}
+                  >
                     {row.value}
                   </td>
-                  <td className="mono" style={{ color: '#94a3b8' }}>
+                  <td className="mono" style={{ color: 'var(--text-muted)' }}>
                     {row.limit}
                   </td>
                   <td>
-                    <span className={`pill ${row.ok ? 'pill-emerald' : 'pill-rose'}`} style={{ padding: '3px 9px', fontSize: '0.68rem' }}>
+                    <span
+                      className={`pill ${row.ok ? 'pill-emerald' : 'pill-rose'}`}
+                      style={{ padding: '4px 10px', fontSize: '0.72rem' }}
+                    >
                       {row.ok ? 'KOMPLIAN' : 'TRIP'}
                     </span>
                   </td>
@@ -301,7 +309,11 @@ export function ComplianceEconomicsView({ metrics, chemistry, tempC, triggerScen
             className={`alarm-item ${metrics.interlockTriggered ? 'crit' : ''}`}
             style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 9 }}
           >
-            <CheckCircle2 size={16} color={metrics.interlockTriggered ? '#fb7185' : '#34d399'} style={{ flexShrink: 0 }} />
+            <CheckCircle2
+              size={16}
+              color={metrics.interlockTriggered ? 'var(--accent-danger)' : 'var(--accent-success)'}
+              style={{ flexShrink: 0 }}
+            />
             <span>
               {metrics.interlockTriggered
                 ? 'Katup XV-201 TERKUNCI TERTUTUP! Seluruh larutan dialihkan ke Tangki Retensi TK-901 untuk netralisasi ulang.'
@@ -312,18 +324,21 @@ export function ComplianceEconomicsView({ metrics, chemistry, tempC, triggerScen
 
         <div className="panel">
           <div className="panel-header">
-            <div className="panel-title">
-              <Factory size={17} color="#38bdf8" />
+            <h2 className="panel-title">
+              <Factory size={17} color="var(--accent-primary)" />
               <span>Simulasi Ekonomi Sirkular &amp; Valorisasi Zero-Waste</span>
-            </div>
+            </h2>
             <span className="panel-badge mono">Umpan: {chemistry}</span>
           </div>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14, alignItems: 'center' }}>
-            <span style={{ fontSize: '0.76rem', color: '#94a3b8', fontWeight: 600 }}>Skala Pabrik (Black Mass / thn):</span>
+            <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+              Skala Pabrik (Black Mass / thn):
+            </span>
             {[100, 500, 2000].map((cap) => (
               <button
                 key={cap}
+                aria-pressed={annualCapacityTons === cap}
                 className={`btn btn-sm ${annualCapacityTons === cap ? 'btn-primary' : ''}`}
                 onClick={() => setAnnualCapacityTons(cap)}
               >
@@ -336,9 +351,9 @@ export function ComplianceEconomicsView({ metrics, chemistry, tempC, triggerScen
             <div className="sensor-box">
               <div className="sensor-name">
                 <span>Produksi Li₂CO₃ Baterai-Grade</span>
-                <Leaf size={13} color="#38bdf8" />
+                <Leaf size={13} color="var(--accent-secondary)" />
               </div>
-              <div className="sensor-val mono" style={{ color: '#38bdf8' }}>
+              <div className="sensor-val mono" style={{ color: 'var(--accent-secondary)' }}>
                 {annualLiCarbTons} ton/thn
               </div>
               <div className="kpi-sub">{metrics.recoveredLiCarbKg} kg / ton umpan</div>
@@ -347,9 +362,9 @@ export function ComplianceEconomicsView({ metrics, chemistry, tempC, triggerScen
             <div className="sensor-box">
               <div className="sensor-name">
                 <span>Logam Transisi (Co / Ni / Mn)</span>
-                <Leaf size={13} color="#34d399" />
+                <Leaf size={13} color="var(--accent-success)" />
               </div>
-              <div className="sensor-val mono" style={{ color: '#34d399' }}>
+              <div className="sensor-val mono" style={{ color: 'var(--accent-success)' }}>
                 {annualMetalsTons} ton/thn
               </div>
               <div className="kpi-sub">{metrics.recoveredTransitionKg} kg / ton umpan</div>
@@ -358,9 +373,9 @@ export function ComplianceEconomicsView({ metrics, chemistry, tempC, triggerScen
             <div className="sensor-box">
               <div className="sensor-name">
                 <span>Agregat Keramik Non-Struktural</span>
-                <Factory size={13} color="#a78bfa" />
+                <Factory size={13} color="var(--accent-violet)" />
               </div>
-              <div className="sensor-val mono" style={{ color: '#c4b5fd' }}>
+              <div className="sensor-val mono" style={{ color: 'var(--accent-violet)' }}>
                 {annualAggregateTons} ton/thn
               </div>
               <div className="kpi-sub">Pemanfaatan residu bebas TCLP</div>
@@ -369,9 +384,9 @@ export function ComplianceEconomicsView({ metrics, chemistry, tempC, triggerScen
             <div className="sensor-box">
               <div className="sensor-name">
                 <span>Reduksi Emisi (−39% GWP)</span>
-                <ShieldCheck size={13} color="#fbbf24" />
+                <ShieldCheck size={13} color="var(--accent-warning)" />
               </div>
-              <div className="sensor-val mono" style={{ color: '#fbbf24' }}>
+              <div className="sensor-val mono" style={{ color: 'var(--accent-warning)' }}>
                 {annualCo2Tons} tCO₂e
               </div>
               <div className="kpi-sub">Retensi regenerasi DES: {metrics.desReusePct}%</div>
