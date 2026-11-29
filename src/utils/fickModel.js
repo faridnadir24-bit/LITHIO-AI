@@ -16,6 +16,7 @@ export const FEEDSTOCK_PROFILES = {
     mnMax: 80.0,
     niMax: 66.2,
     cSatBase: 28.5,
+    maxFluxScale: 165,
     kgLiPerTon: 68,
     kgCoPerTon: 112,
     kgNiPerTon: 435,
@@ -29,6 +30,7 @@ export const FEEDSTOCK_PROFILES = {
     mnMax: 0.0,
     niMax: 0.0,
     cSatBase: 19.8,
+    maxFluxScale: 120,
     kgLiPerTon: 44,
     kgCoPerTon: 0,
     kgNiPerTon: 0,
@@ -42,6 +44,7 @@ export const FEEDSTOCK_PROFILES = {
     mnMax: 77.0,
     niMax: 64.0,
     cSatBase: 24.4,
+    maxFluxScale: 145,
     kgLiPerTon: 56,
     kgCoPerTon: 62,
     kgNiPerTon: 235,
@@ -66,10 +69,15 @@ export function computeLithioMetrics({
   elapsedMin,
   chemistry,
   anomalyMode,
+  phaseTick = 0,
 }) {
   const profile = FEEDSTOCK_PROFILES[chemistry] || FEEDSTOCK_PROFILES.NMC;
   const tempK = tempC + 273.15;
   const R = 8.314;
+
+  // Deterministic micro-oscillation representing inline impeller turbulence & OES telemetry sampling
+  const sensorWave = Math.sin(phaseTick * 0.72);
+  const secondaryWave = Math.cos(phaseTick * 0.47);
 
   // Effective DES dynamic viscosity (mPa·s)
   const waterFactor = Math.exp(-0.072 * waterWtPct);
@@ -80,22 +88,22 @@ export function computeLithioMetrics({
   const eaLi = 4030;
   const arrheniusFactor = Math.exp((-eaLi / R) * (1 / tempK - 1 / 363.15));
   const mobilityFactor = Math.min(2.2, Math.pow(8.5 / Math.max(1.8, viscosityMpas), 0.55));
-  const diffCoeff = Number((4.85 * arrheniusFactor * mobilityFactor).toFixed(2));
+  const diffCoeff = Number((4.85 * arrheniusFactor * mobilityFactor + sensorWave * 0.04).toFixed(2));
 
   // Saturation & concentration gradient modeling across boundary thickness delta = 0.12 mm
   const cSat = profile.cSatBase * (0.85 + 0.003 * waterWtPct);
-  const effectiveK = 0.0032 * (diffCoeff / 4.5) * (pulpDensityGL / 100);
+  const effectiveK = 0.0044 * (diffCoeff / 4.5) * (pulpDensityGL / 100);
   let progressFrac = 1 - Math.exp(-effectiveK * elapsedMin);
 
   if (anomalyMode === 'SATURATION') {
     progressFrac = Math.min(0.97, Math.max(progressFrac, 0.93));
   }
 
-  const dissolvedConc = Number((cSat * progressFrac).toFixed(2));
+  const dissolvedConc = Number(Math.max(0.4, cSat * progressFrac + sensorWave * 0.14).toFixed(2));
   const concGradient = Number(Math.max(0.15, (cSat - dissolvedConc) / 0.12).toFixed(2));
 
-  // Fick Flux J = D * dC/dx (scaled mmol/m²·s)
-  const fickFlux = Number((diffCoeff * concGradient * 0.085).toFixed(2));
+  // Fick Flux J = D * dC/dx (mmol/m²·s)
+  const fickFlux = Number(Math.max(0.5, diffCoeff * concGradient * 0.085 + secondaryWave * 0.65).toFixed(2));
 
   // Saturation capacity %
   const saturationPct = Number(Math.min(99.5, progressFrac * 100).toFixed(1));
@@ -125,17 +133,17 @@ export function computeLithioMetrics({
       : 0;
 
   // Inline reactor & effluent sensor readings (Song et al., 2025)
-  const reactorPh = Number((2.1 + 0.55 * progressFrac).toFixed(2));
-  const reactorEc = Number((18.5 + 31.2 * progressFrac).toFixed(1));
-  const reactorOrp = Number((385 - 65 * progressFrac + (tempC - 75) * 0.8).toFixed(0));
-  const flowIn = 125.0; // L/h
+  const reactorPh = Number((2.1 + 0.55 * progressFrac + secondaryWave * 0.03).toFixed(2));
+  const reactorEc = Number((18.5 + 31.2 * progressFrac + sensorWave * 0.45).toFixed(1));
+  const reactorOrp = Number((385 - 65 * progressFrac + (tempC - 75) * 0.8 + sensorWave * 2.5).toFixed(0));
+  const flowIn = Number((125.0 + secondaryWave * 0.6).toFixed(1));
 
   // Treated effluent post-precipitation & neutralization (PP No. 22/2021 interlock)
-  let effluentPh = 7.15;
-  let effluentEc = 0.68;
+  let effluentPh = Number((7.14 + (waterWtPct - 45) * 0.01 + secondaryWave * 0.03).toFixed(2));
+  let effluentEc = Number((0.64 + saturationPct * 0.0025 + Math.abs(sensorWave) * 0.02).toFixed(2));
   let effluentCoMgL = 0.11;
   let effluentNiMgL = 0.16;
-  let effluentFlow = 121.4;
+  let effluentFlow = Number((121.4 + secondaryWave * 0.5).toFixed(1));
 
   if (anomalyMode === 'EFFLUENT_SPIKE') {
     effluentPh = 4.65;
@@ -148,9 +156,6 @@ export function computeLithioMetrics({
     effluentEc = 1.12;
     effluentCoMgL = 0.27;
     effluentNiMgL = 0.34;
-  } else {
-    effluentPh = Number((7.12 + (waterWtPct - 45) * 0.01).toFixed(2));
-    effluentEc = Number((0.64 + saturationPct * 0.0025).toFixed(2));
   }
 
   const interlockTriggered =
@@ -169,7 +174,7 @@ export function computeLithioMetrics({
 
   // Circular economy & carbon footprint estimates (per 1.000 kg black mass throughput)
   const desReusePct = tempC > 92 ? 78.4 : Number((93.5 - Math.max(0, tempC - 82) * 0.4).toFixed(1));
-  const recoveredLiCarbKg = Number(((profile.kgLiPerTon * (liRecovery / 100)) * 5.32).toFixed(1));
+  const recoveredLiCarbKg = Number((profile.kgLiPerTon * (liRecovery / 100) * 5.32).toFixed(1));
   const recoveredTransitionKg = Number(
     (
       profile.kgCoPerTon * (coRecovery / 100) +
@@ -186,6 +191,7 @@ export function computeLithioMetrics({
     diffCoeff,
     dissolvedConc,
     cSat: Number(cSat.toFixed(1)),
+    maxFluxScale: profile.maxFluxScale,
     concGradient,
     fickFlux,
     saturationPct,
@@ -215,10 +221,6 @@ export function computeLithioMetrics({
   };
 }
 
-/**
- * Computes spatial concentration C(x) from cathode particle surface (x = 0)
- * across the boundary layer thickness delta = 0.12 mm into bulk DES.
- */
 export function computeBoundaryLayerProfile(cSat, dissolvedConc) {
   const steps = 10;
   const deltaMm = 0.12;
@@ -226,17 +228,12 @@ export function computeBoundaryLayerProfile(cSat, dissolvedConc) {
   for (let i = 0; i <= steps; i++) {
     const frac = i / steps;
     const xMm = Number((frac * deltaMm).toFixed(3));
-    // Linear Fick steady-state drop from surface equilibrium cSat to bulk dissolvedConc
     const conc = Number((cSat - (cSat - dissolvedConc) * frac).toFixed(2));
     points.push({ xMm, conc });
   }
   return points;
 }
 
-/**
- * Generates a thermal operating sweep (45°C -> 98°C) holding waterWtPct and pulpDensityGL fixed
- * so Tab 2 can visualize viscosity drop, diffusivity rise, and optimal AI window.
- */
 export function computeThermalSweep({ waterWtPct, pulpDensityGL, elapsedMin, chemistry }) {
   const temps = [45, 55, 65, 75, 80, 82, 86, 90, 94, 98];
   return temps.map((t) => {
@@ -247,6 +244,7 @@ export function computeThermalSweep({ waterWtPct, pulpDensityGL, elapsedMin, che
       elapsedMin: Math.max(120, elapsedMin),
       chemistry,
       anomalyMode: 'NORMAL',
+      phaseTick: 0,
     });
     return {
       tempC: t,
@@ -258,26 +256,28 @@ export function computeThermalSweep({ waterWtPct, pulpDensityGL, elapsedMin, che
 }
 
 /**
- * Seeds realistic initial batch telemetry (t = 10 -> 110 min) so charts & CSV logs
- * are populated and legible immediately on load.
+ * Generates an initial rolling batch history (16 samples spanning Cycle #1)
+ * with realistic PID thermal ripple & inline mixing variation so curves render rich immediately.
  */
 export function generateInitialHistory({ tempC, waterWtPct, pulpDensityGL, chemistry }) {
-  const times = [10, 22, 34, 46, 58, 70, 82, 94, 102, 110];
-  return times.map((t) => {
+  const times = [18, 28, 38, 48, 58, 68, 78, 88, 98, 108, 118, 128, 138, 148, 158, 168];
+  return times.map((t, idx) => {
+    const rippleTemp = Number((tempC + Math.sin(idx * 0.9) * 0.45).toFixed(1));
     const m = computeLithioMetrics({
-      tempC,
+      tempC: rippleTemp,
       waterWtPct,
       pulpDensityGL,
       elapsedMin: t,
       chemistry,
       anomalyMode: 'NORMAL',
+      phaseTick: idx,
     });
     return {
       t,
       conc: m.dissolvedConc,
       flux: m.fickFlux,
       ec: m.reactorEc,
-      temp: tempC,
+      temp: rippleTemp,
       ph: m.reactorPh,
       viscosity: m.viscosityMpas,
       diffCoeff: m.diffCoeff,
@@ -285,6 +285,7 @@ export function generateInitialHistory({ tempC, waterWtPct, pulpDensityGL, chemi
       liRecovery: m.liRecovery,
       coRecovery: m.coRecovery,
       interlock: m.interlockTriggered ? 'TRIP' : 'AMAN',
+      cycleInjected: false,
     };
   });
 }

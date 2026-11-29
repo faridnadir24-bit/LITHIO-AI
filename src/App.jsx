@@ -1,11 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
   BatteryCharging,
+  Bot,
   CheckCircle2,
   Cpu,
   Download,
+  Droplets,
   Factory,
   Flame,
   FlaskConical,
@@ -20,7 +22,7 @@ import {
   Zap,
 } from 'lucide-react';
 import DigitalTwinPID from './components/DigitalTwinPID';
-import { FickCurveChart, SensorTrendChart } from './components/FickCharts';
+import { FickCurveChart, MiniSparkline, SensorTrendChart } from './components/FickCharts';
 import { ComplianceEconomicsView, KineticsLabView } from './components/AnalyticsViews';
 import {
   computeLithioMetrics,
@@ -35,17 +37,40 @@ function nowTimeStr() {
 export default function App() {
   const [activeTab, setActiveTab] = useState('scada');
   const [chemistry, setChemistry] = useState('NMC');
-  const [tempC, setTempC] = useState(80);
+  const [tempC, setTempC] = useState(82.0);
   const [waterWtPct, setWaterWtPct] = useState(45);
   const [pulpDensityGL, setPulpDensityGL] = useState(100);
-  const [elapsedMin, setElapsedMin] = useState(110);
+  const [elapsedMin, setElapsedMin] = useState(168);
+  const [phaseTick, setPhaseTick] = useState(16);
   const [batchCount, setBatchCount] = useState(1);
+  const [speedMultiplier, setSpeedMultiplier] = useState(2);
   const [aiAuto, setAiAuto] = useState(true);
   const [running, setRunning] = useState(true);
   const [anomalyMode, setAnomalyMode] = useState('NORMAL');
   const [alarmFilter, setAlarmFilter] = useState('ALL');
+  const [justInjected, setJustInjected] = useState(false);
+
+  const pendingInjectionRef = useRef(false);
+  const injectTimerRef = useRef(null);
+  const elapsedRef = useRef(elapsedMin);
+  const phaseRef = useRef(phaseTick);
+
+  useEffect(() => {
+    elapsedRef.current = elapsedMin;
+  }, [elapsedMin]);
+
+  useEffect(() => {
+    phaseRef.current = phaseTick;
+  }, [phaseTick]);
+
+  useEffect(() => {
+    return () => {
+      if (injectTimerRef.current) clearTimeout(injectTimerRef.current);
+    };
+  }, []);
+
   const [history, setHistory] = useState(() =>
-    generateInitialHistory({ tempC: 80, waterWtPct: 45, pulpDensityGL: 100, chemistry: 'NMC' })
+    generateInitialHistory({ tempC: 82, waterWtPct: 45, pulpDensityGL: 100, chemistry: 'NMC' })
   );
   const [alarms, setAlarms] = useState([
     {
@@ -69,66 +94,95 @@ export default function App() {
         elapsedMin,
         chemistry,
         anomalyMode,
+        phaseTick,
       }),
-    [tempC, waterWtPct, pulpDensityGL, elapsedMin, chemistry, anomalyMode]
+    [tempC, waterWtPct, pulpDensityGL, elapsedMin, chemistry, anomalyMode, phaseTick]
   );
 
-  const pushAlarm = (level, msg) => {
+  const pushAlarm = useCallback((level, msg) => {
     setAlarms((prev) => [{ time: nowTimeStr(), level, msg }, ...prev.slice(0, 19)]);
-  };
+  }, []);
 
-  // Simulation tick loop + AI closed-loop thermal & auto-purge optimizer
+  const triggerDesSwap = useCallback(
+    (sourceLabel = 'Manual Operator') => {
+      pendingInjectionRef.current = true;
+      elapsedRef.current = 28;
+      setJustInjected(true);
+      setElapsedMin(28);
+      setBatchCount((b) => b + 1);
+      pushAlarm(
+        'info',
+        `${sourceLabel}: DES segar diinjeksikan melalui Pompa P-101 → gradien dC/dx kembali optimal & fluks J meningkat.`
+      );
+      if (injectTimerRef.current) clearTimeout(injectTimerRef.current);
+      injectTimerRef.current = setTimeout(() => setJustInjected(false), 1800);
+    },
+    [pushAlarm]
+  );
+
+  // Continuous SCADA telemetry loop with selectable speed (1x / 2x / 5x)
   useEffect(() => {
     if (!running) return undefined;
-    const timer = setInterval(() => {
-      setElapsedMin((prev) => {
-        if (prev >= 420) {
-          if (aiAuto && anomalyMode === 'NORMAL') {
-            setBatchCount((b) => b + 1);
-            setAlarms((a) => [
-              {
-                time: nowTimeStr(),
-                level: 'info',
-                msg: 'Auto-Purge AI: DES mencapai titik jenuh → pelarut disirkulasi ke presipitasi & siklus baru dimulai.',
-              },
-              ...a.slice(0, 19),
-            ]);
-          }
-          return 60;
-        }
-        return prev + 8;
-      });
-      if (aiAuto && anomalyMode === 'NORMAL') {
-        setTempC((t) => (Math.abs(t - 82) > 0.8 ? Number((t + (82 - t) * 0.25).toFixed(1)) : 82));
-      }
-    }, 1500);
-    return () => clearInterval(timer);
-  }, [running, aiAuto, anomalyMode]);
+    const intervalMs = speedMultiplier === 5 ? 420 : speedMultiplier === 2 ? 850 : 1450;
 
-  // Append full historical metric snapshots for charts & CSV export
+    const timer = setInterval(() => {
+      const nextPhase = phaseRef.current + 1;
+      phaseRef.current = nextPhase;
+      setPhaseTick(nextPhase);
+
+      const prevElapsed = elapsedRef.current;
+      let nextElapsed = prevElapsed >= 420 ? 32 : prevElapsed + 10;
+
+      if (prevElapsed >= 390 && aiAuto && anomalyMode === 'NORMAL') {
+        nextElapsed = 28;
+        pendingInjectionRef.current = true;
+        setJustInjected(true);
+        setBatchCount((b) => b + 1);
+        pushAlarm(
+          'info',
+          'Auto-Purge AI: DES mencapai zona jenuh → pelarut disirkulasi ke presipitasi & siklus baru dimulai.'
+        );
+        if (injectTimerRef.current) clearTimeout(injectTimerRef.current);
+        injectTimerRef.current = setTimeout(() => setJustInjected(false), 1600);
+      }
+
+      elapsedRef.current = nextElapsed;
+      setElapsedMin(nextElapsed);
+
+      if (aiAuto && anomalyMode === 'NORMAL') {
+        const targetPid = 82.0 + Math.sin(nextPhase * 0.55) * 0.85;
+        setTempC((t) => Number((t + (targetPid - t) * 0.45).toFixed(1)));
+      }
+    }, intervalMs);
+
+    return () => clearInterval(timer);
+  }, [running, speedMultiplier, aiAuto, anomalyMode, pushAlarm]);
+
+  // Append sliding oscilloscope telemetry snapshots (maintaining continuous multi-cycle trace!)
   useEffect(() => {
-    setHistory((prev) => {
-      // Avoid jagged wrap-around lines when cycle resets from 420 -> 25
-      const base = prev.length > 0 && elapsedMin < prev[prev.length - 1].t ? [] : prev.slice(-29);
-      return [
-        ...base,
-        {
-          t: elapsedMin,
-          conc: metrics.dissolvedConc,
-          flux: metrics.fickFlux,
-          ec: metrics.reactorEc,
-          temp: tempC,
-          ph: metrics.reactorPh,
-          viscosity: metrics.viscosityMpas,
-          diffCoeff: metrics.diffCoeff,
-          saturationPct: metrics.saturationPct,
-          liRecovery: metrics.liRecovery,
-          coRecovery: metrics.coRecovery,
-          interlock: metrics.interlockTriggered ? 'TRIP' : 'AMAN',
-        },
-      ];
-    });
+    const isInjected = pendingInjectionRef.current;
+    pendingInjectionRef.current = false;
+
+    setHistory((prev) => [
+      ...prev.slice(-33),
+      {
+        t: elapsedMin,
+        conc: metrics.dissolvedConc,
+        flux: metrics.fickFlux,
+        ec: metrics.reactorEc,
+        temp: tempC,
+        ph: metrics.reactorPh,
+        viscosity: metrics.viscosityMpas,
+        diffCoeff: metrics.diffCoeff,
+        saturationPct: metrics.saturationPct,
+        liRecovery: metrics.liRecovery,
+        coRecovery: metrics.coRecovery,
+        interlock: metrics.interlockTriggered ? 'TRIP' : 'AMAN',
+        cycleInjected: isInjected,
+      },
+    ]);
   }, [
+    phaseTick,
     elapsedMin,
     metrics.dissolvedConc,
     metrics.fickFlux,
@@ -149,8 +203,13 @@ export default function App() {
       setAiAuto(true);
       setTempC(82);
       setWaterWtPct(45);
+      if (elapsedRef.current >= 360) {
+        elapsedRef.current = 140;
+        setElapsedMin(140);
+      }
       pushAlarm('info', 'Mode operasi NORMAL dipulihkan. Katup XV-201 kembali TERBUKA aman.');
     } else if (mode === 'SATURATION') {
+      elapsedRef.current = 380;
       setElapsedMin(380);
       pushAlarm('warn', 'Peringatan AI: gradien dC/dx mendekati nol (jenuh ≥93%). Siapkan injeksi DES segar!');
     } else if (mode === 'THERMAL_DRIFT') {
@@ -181,13 +240,14 @@ export default function App() {
 
   const handleReset = () => {
     setAnomalyMode('NORMAL');
-    setTempC(80);
+    setTempC(82);
     setWaterWtPct(45);
     setPulpDensityGL(100);
-    setElapsedMin(110);
+    elapsedRef.current = 168;
+    setElapsedMin(168);
     setBatchCount(1);
     setAiAuto(true);
-    setHistory(generateInitialHistory({ tempC: 80, waterWtPct: 45, pulpDensityGL: 100, chemistry }));
+    setHistory(generateInitialHistory({ tempC: 82, waterWtPct: 45, pulpDensityGL: 100, chemistry }));
     pushAlarm('info', `Siklus reaktor di-reset: umpan ${FEEDSTOCK_PROFILES[chemistry].label} & DES segar dimuat.`);
   };
 
@@ -229,6 +289,21 @@ export default function App() {
     return true;
   });
 
+  const aiInsightText = metrics.interlockTriggered
+    ? `Katup XV-201 terkunci menutup buangan non-komplian (pH ${metrics.effluentPh} / EC ${metrics.effluentEc} mS/cm) dan mengalihkan arus ke TK-901.`
+    : metrics.saturationPct >= 88
+    ? `Kejenuhan pelarut mencapai ${metrics.saturationPct}% (fluks J turun ke ${metrics.fickFlux} mmol/m²·s) — siap injeksi DES segar.`
+    : tempC > 92
+    ? `Suhu jaket (${tempC.toFixed(1)} °C) melampaui batas optimal 90 °C; turunkan termal atau aktifkan AI Auto.`
+    : `Kendali PID & Model Fick stabil: D = ${metrics.diffCoeff}×10⁻¹⁰ m²/s | regenerasi DES terprediksi dalam ${Math.floor(
+        metrics.timeToSaturationMin / 60
+      )}j ${metrics.timeToSaturationMin % 60}m.`;
+
+  const recentFlux = history.slice(-14).map((h) => h.flux);
+  const recentConc = history.slice(-14).map((h) => h.conc);
+  const recentLi = history.slice(-14).map((h) => h.liRecovery);
+  const recentSat = history.slice(-14).map((h) => h.saturationPct);
+
   const kpiCards = [
     {
       label: 'Fluks Difusi Fick (J)',
@@ -236,7 +311,8 @@ export default function App() {
       unit: 'mmol/m²·s',
       sub: `J = −D(dC/dx) | dC/dx = ${metrics.concGradient} g/L·mm`,
       color: '#38bdf8',
-      pct: Math.min(100, (metrics.fickFlux / 45) * 100),
+      pct: Math.min(100, (metrics.fickFlux / metrics.maxFluxScale) * 100),
+      spark: recentFlux,
       icon: <Activity size={15} color="#38bdf8" />,
     },
     {
@@ -246,6 +322,7 @@ export default function App() {
       sub: `D = ${metrics.diffCoeff}×10⁻¹⁰ m²/s @ ${tempC.toFixed(1)} °C`,
       color: tempC > 92 ? '#fb7185' : '#fbbf24',
       pct: Math.max(12, 100 - metrics.viscosityMpas * 1.4),
+      spark: recentConc,
       icon: <Flame size={15} color="#f59e0b" />,
     },
     {
@@ -258,6 +335,7 @@ export default function App() {
           : `Co ${metrics.coRecovery}% | Mn ${metrics.mnRecovery}% | Ni ${metrics.niRecovery}%`,
       color: '#34d399',
       pct: metrics.liRecovery,
+      spark: recentLi,
       icon: <Zap size={15} color="#10b981" />,
     },
     {
@@ -267,6 +345,7 @@ export default function App() {
       sub: `Estimasi jenuh dalam ${Math.floor(metrics.timeToSaturationMin / 60)}j ${metrics.timeToSaturationMin % 60}m`,
       color: metrics.saturationPct >= 88 ? '#fbbf24' : '#c4b5fd',
       pct: metrics.saturationPct,
+      spark: recentSat,
       icon: <Gauge size={15} color="#a78bfa" />,
     },
     {
@@ -275,7 +354,8 @@ export default function App() {
       unit: '',
       sub: `pH Out: ${metrics.effluentPh} | EC Out: ${metrics.effluentEc} mS/cm`,
       color: metrics.interlockTriggered ? '#fb7185' : '#34d399',
-      pct: metrics.interlockTriggered ? 100 : 100,
+      pct: 100,
+      spark: null,
       icon: metrics.interlockTriggered ? (
         <AlertTriangle size={15} color="#f43f5e" />
       ) : (
@@ -306,6 +386,7 @@ export default function App() {
         <div className="topbar-actions">
           <select
             className="select-input"
+            aria-label="Pilih Umpan Black Mass"
             value={chemistry}
             onChange={(e) => {
               const nextChem = e.target.value;
@@ -333,7 +414,7 @@ export default function App() {
 
           <button className="btn" onClick={() => setRunning((r) => !r)}>
             {running ? <Pause size={15} /> : <Play size={15} />}
-            {running ? 'Jeda Simulasi' : 'Lanjut'}
+            {running ? 'Jeda' : 'Lanjut'}
           </button>
 
           <span className={statusPillClass}>
@@ -343,7 +424,7 @@ export default function App() {
         </div>
       </header>
 
-      {/* SUB-NAVIGATION TABS */}
+      {/* SUB-NAVIGATION TABS & LIVE SPEED */}
       <nav className="nav-bar">
         <div className="tab-group">
           <button
@@ -370,17 +451,29 @@ export default function App() {
         </div>
 
         <div className="telemetry-meta mono">
+          <div className="speed-group" title="Kecepatan simulasi grafik">
+            {[1, 2, 5].map((sp) => (
+              <button
+                key={sp}
+                type="button"
+                className={`speed-btn ${speedMultiplier === sp ? 'active' : ''}`}
+                onClick={() => setSpeedMultiplier(sp)}
+              >
+                {sp}x
+              </button>
+            ))}
+          </div>
           <span className="meta-chip">
             <span className={`dot ${running ? 'dot-green live-beacon' : 'dot-amber'}`} />
-            {running ? 'LIVE TELEMETRY' : 'SIMULASI DIJEDA'}
+            {running ? 'LIVE' : 'JEDA'}
           </span>
           <span className="meta-chip">Siklus #{batchCount} • t = {elapsedMin} m</span>
           <span className="meta-chip" style={{ color: '#34d399' }}>−39% GWP</span>
         </div>
       </nav>
 
-      {/* ACTIVE SAFETY ANNUNCIATOR BANNER */}
-      {metrics.status !== 'OPTIMAL' && (
+      {/* AI COPILOT / SAFETY ANNUNCIATOR */}
+      {metrics.status !== 'OPTIMAL' ? (
         <div className={`annunciator ${metrics.interlockTriggered ? 'annunciator-crit' : 'annunciator-warn'}`}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <AlertTriangle size={18} color={metrics.interlockTriggered ? '#fb7185' : '#fbbf24'} />
@@ -390,22 +483,31 @@ export default function App() {
                   ? 'SAFETY INTERLOCK TRIP (PP No. 22/2021): '
                   : 'PERINGATAN OPERASI REAKTOR: '}
               </strong>
-              <span>
-                {metrics.interlockTriggered
-                  ? `pH keluaran (${metrics.effluentPh}) / EC (${metrics.effluentEc} mS/cm) keluar batas aman — katup XV-201 TERTUTUP dan dialihkan ke Tangki Retensi.`
-                  : tempC > 92
-                  ? `Suhu jaket (${tempC.toFixed(1)} °C) melampaui ambang degradasi DES 92 °C.`
-                  : `Kejenuhan pelarut DES mencapai ${metrics.saturationPct}% (dC/dx melambat) — bersiap untuk siklus regenerasi.`}
-              </span>
+              <span>{aiInsightText}</span>
             </div>
           </div>
           <button className="btn btn-sm btn-active-emerald" onClick={() => triggerScenario('NORMAL')}>
             Pulihkan Operasi Normal
           </button>
         </div>
+      ) : (
+        <div className="ai-ribbon">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+            <Bot size={17} color="#38bdf8" style={{ flexShrink: 0 }} />
+            <div>
+              <strong style={{ color: '#7dd3fc' }}>AI Copilot Advisor: </strong>
+              <span style={{ color: '#cbd5e1' }}>{aiInsightText}</span>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 7 }}>
+            <button className="btn btn-sm btn-primary" onClick={() => triggerDesSwap('Injeksi Manual')}>
+              <Droplets size={13} /> Injeksi DES Segar
+            </button>
+          </div>
+        </div>
       )}
 
-      {/* KPI GRID */}
+      {/* KPI GRID WITH LIVE SPARKLINES */}
       <section className="kpi-grid">
         {kpiCards.map((card) => (
           <div className="kpi-card" style={{ '--accent': card.color }} key={card.label}>
@@ -413,9 +515,12 @@ export default function App() {
               <span>{card.label}</span>
               {card.icon}
             </div>
-            <div className="kpi-value mono" style={{ color: card.color }}>
-              {card.value}{' '}
-              {card.unit && <span style={{ fontSize: '0.78rem', fontWeight: 500 }}>{card.unit}</span>}
+            <div className="kpi-mid">
+              <div className="kpi-value mono" style={{ color: card.color }}>
+                {card.value}{' '}
+                {card.unit && <span style={{ fontSize: '0.76rem', fontWeight: 500 }}>{card.unit}</span>}
+              </div>
+              {card.spark && <MiniSparkline values={card.spark} color={card.color} />}
             </div>
             <div className="kpi-sub">{card.sub}</div>
             <div className="kpi-meter">
@@ -449,6 +554,7 @@ export default function App() {
                 aiAuto={aiAuto}
                 running={running}
                 batchCount={batchCount}
+                justInjected={justInjected}
               />
             </div>
 
@@ -478,6 +584,7 @@ export default function App() {
                 <input
                   className="scada-range"
                   type="range"
+                  aria-label="Suhu Jaket Pemanas"
                   min="40"
                   max="98"
                   step="0.5"
@@ -503,6 +610,7 @@ export default function App() {
                 <input
                   className="scada-range"
                   type="range"
+                  aria-label="Fraksi Air pada DES"
                   min="15"
                   max="60"
                   step="1"
@@ -525,6 +633,7 @@ export default function App() {
                 <input
                   className="scada-range"
                   type="range"
+                  aria-label="Densitas Pulp Black Mass"
                   min="50"
                   max="160"
                   step="5"
@@ -561,10 +670,7 @@ export default function App() {
                 >
                   Thermal Drift (&gt;94 °C)
                 </button>
-                <button
-                  className={`btn btn-sm btn-danger`}
-                  onClick={() => triggerScenario('EFFLUENT_SPIKE')}
-                >
+                <button className="btn btn-sm btn-danger" onClick={() => triggerScenario('EFFLUENT_SPIKE')}>
                   Trip Interlock PP 22/2021
                 </button>
                 <button className="btn btn-sm" onClick={handleReset}>
@@ -617,9 +723,9 @@ export default function App() {
                   <Activity size={16} color="#38bdf8" />
                   <span>Kurva Kinetika Hukum Fick &amp; Prediksi Titik Jenuh AI</span>
                 </div>
-                <span className="panel-badge mono">Hover untuk inspeksi titik</span>
+                <span className="panel-badge mono">Oscilloscope • {history.length} titik</span>
               </div>
-              <FickCurveChart history={history} cSat={metrics.cSat} />
+              <FickCurveChart history={history} cSat={metrics.cSat} maxFluxScale={metrics.maxFluxScale} />
             </div>
 
             <div className="panel">
@@ -628,7 +734,7 @@ export default function App() {
                   <Gauge size={16} color="#a78bfa" />
                   <span>Tren Sensor Inline Waktu Nyata (Song et al., 2025)</span>
                 </div>
-                <span className="panel-badge mono">{history.length} sampel aktif</span>
+                <span className="panel-badge mono">Skala PID 40–100 °C</span>
               </div>
               <SensorTrendChart history={history} />
             </div>
@@ -728,6 +834,11 @@ export default function App() {
           triggerScenario={triggerScenario}
         />
       )}
+
+      <footer className="scada-footer mono">
+        <span>LITHIO-AI • Closed-Loop DES Hydrometallurgy Digital Twin</span>
+        <span>Karya Ilmiah &amp; Prototipe Riset • Kepatuhan PP No. 22/2021</span>
+      </footer>
     </div>
   );
 }

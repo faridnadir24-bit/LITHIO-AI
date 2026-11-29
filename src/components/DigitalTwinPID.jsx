@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { memo, useState } from 'react';
 import { Info } from 'lucide-react';
 
-export default function DigitalTwinPID({
+const DigitalTwinPID = memo(function DigitalTwinPID({
   tempC,
   waterWtPct,
   pulpDensityGL,
@@ -10,6 +10,7 @@ export default function DigitalTwinPID({
   aiAuto,
   running,
   batchCount,
+  justInjected,
 }) {
   const [selectedNode, setSelectedNode] = useState('R101');
   const isTripped = metrics.interlockTriggered;
@@ -155,15 +156,17 @@ export default function DigitalTwinPID({
               width="448"
               height="44"
               rx="10"
-              fill="#0c223d"
-              stroke={nodeStroke('AI', '#0ea5e9')}
-              strokeWidth={selectedNode === 'AI' ? '2.2' : '1.5'}
+              fill={justInjected ? '#083344' : '#0c223d'}
+              stroke={nodeStroke('AI', justInjected ? '#22d3ee' : '#0ea5e9')}
+              strokeWidth={selectedNode === 'AI' || justInjected ? '2.2' : '1.5'}
             />
             <text x="469" y="31" textAnchor="middle" fill="#f8fafc" fontSize="10.8" fontWeight="700">
               AI INFERENCE ENGINE (XGBoost R² = 94,9% + HUKUM FICK)
             </text>
-            <text x="469" y="47" textAnchor="middle" fill={aiAuto ? '#34d399' : '#fbbf24'} fontSize="9.2" fontFamily="JetBrains Mono">
-              {aiAuto ? 'AUTO-OPTIMIZER: ON' : 'MANUAL SETPOINT'} • J = {metrics.fickFlux} mmol/m²·s • SIKLUS #{batchCount}
+            <text x="469" y="47" textAnchor="middle" fill={justInjected ? '#67e8f9' : aiAuto ? '#34d399' : '#fbbf24'} fontSize="9.2" fontFamily="JetBrains Mono">
+              {justInjected
+                ? `DOSING POMPA P-101 AKTIF → DES SEGAR MASUK • SIKLUS #${batchCount}`
+                : `${aiAuto ? 'AUTO-OPTIMIZER: ON' : 'MANUAL SETPOINT'} • J = ${metrics.fickFlux} mmol/m²·s • SIKLUS #${batchCount}`}
             </text>
           </g>
 
@@ -473,4 +476,6 @@ export default function DigitalTwinPID({
       </div>
     </div>
   );
-}
+});
+
+export default DigitalTwinPID;
