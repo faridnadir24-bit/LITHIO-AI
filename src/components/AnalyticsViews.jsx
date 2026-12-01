@@ -15,6 +15,7 @@ import {
   computeBoundaryLayerProfile,
   computeThermalSweep,
   FEEDSTOCK_PROFILES,
+  fmtId,
   PP22_LIMITS,
 } from '../utils/fickModel';
 
@@ -53,31 +54,31 @@ export function KineticsLabView({
       param: 'Pemulihan Lithium (Li)',
       pyro: 'Hilang / Slag (~0–30%)',
       manualHydro: '62–72% (fluktuatif)',
-      lithio: `${metrics.liRecovery}% (terkontrol AI)`,
+      lithio: `${fmtId(metrics.liRecovery, 1)}% (skenario simulasi)`,
     },
     {
       param: 'Suhu & Energi Operasi',
       pyro: '> 1.000 °C (sangat tinggi)',
       manualHydro: '80–95 °C (tanpa kendali)',
-      lithio: `${tempC.toFixed(1)} °C (DES mild thermal)`,
+      lithio: `${fmtId(tempC, 1)} °C (DES mild thermal)`,
     },
     {
       param: 'Medium Pelarut',
       pyro: 'Tanpa pelarut (emisi gas)',
       manualHydro: 'Asam mineral korosif (H₂SO₄)',
-      lithio: `DES ChCl–Sitrat + ${waterWtPct}% Air`,
+      lithio: `DES Asam Sitrat–ChCl (2:1) + ${waterWtPct}% Air`,
     },
     {
       param: 'Kontrol Titik Jenuh (dC/dx)',
       pyro: 'Tidak berlaku',
       manualHydro: 'Manual / estimasi operator',
-      lithio: `Prediksi ML (R² = 94,9%) + Pump Swap`,
+      lithio: 'Transfer Bioleaching (R² = 0,949) + Swap',
     },
     {
-      param: 'Jejak Karbon vs Primer',
+      param: 'Jejak Karbon vs Sel Baru',
       pyro: 'Tinggi (+emisi SOₓ/CO₂)',
       manualHydro: 'Sedang (limbah asam cair)',
-      lithio: '−39% GWP (Closed-Loop DES)',
+      lithio: '−39% GWP (Acuan LCA NMC)',
     },
   ];
 
@@ -88,7 +89,7 @@ export function KineticsLabView({
           <div className="panel-header">
             <h2 className="panel-title">
               <FlaskConical size={17} color="var(--accent-success)" />
-              <span>Profil Gradien Konsentrasi Lapisan Batas (Hukum Fick I)</span>
+              <span>Profil Gradien Konsentrasi Lapisan Residu (Hukum Fick I)</span>
             </h2>
             <span className="panel-badge mono">J = −D · (dC/dx)</span>
           </div>
@@ -96,20 +97,20 @@ export function KineticsLabView({
             profile={boundaryProfile}
             cSat={metrics.cSat}
             dissolvedConc={metrics.dissolvedConc}
-            concGradient={metrics.concGradient}
+            concGradient={metrics.concGradient1e6}
             fickFlux={metrics.fickFlux}
             theme={theme}
           />
           <div style={{ marginTop: 10, fontSize: '0.79rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
-            Model lapisan difusi residu (<span className="mono">Ea_Li = 4,03 kJ/mol</span>) menunjukkan kemiringan{' '}
+            Basis gradien molar Li⁺ menunjukkan{' '}
             <span className="mono" style={{ color: 'var(--accent-success)', fontWeight: 700 }}>
-              dC/dx = {metrics.concGradient} g/L·mm
+              dC/dx = {fmtId(metrics.concGradient1e6, 2)}×10⁶ mol/m⁴
             </span>{' '}
-            yang menggerakkan fluks{' '}
+            dan fluks simulasi{' '}
             <span className="mono" style={{ color: 'var(--accent-secondary)', fontWeight: 700 }}>
-              J = {metrics.fickFlux} mmol/m²·s
+              J = {fmtId(metrics.fickFlux, 2)} mmol/m²·s
             </span>
-            . Ketika DES jenuh, kemiringan ini mendatar sehingga AI memicu injeksi pelarut segar.
+            {' '}(asumsi D simulasi; memerlukan kalibrasi lab DES).
           </div>
         </div>
 
@@ -117,18 +118,18 @@ export function KineticsLabView({
           <div className="panel-header">
             <h2 className="panel-title">
               <Activity size={17} color="var(--accent-danger)" />
-              <span>Kurva Termal Arrhenius: Viskositas DES vs Pemulihan Li</span>
+              <span>Kurva Termal Viskositas DES vs Skenario Li</span>
             </h2>
-            <span className="panel-badge mono">Optimal: 75–88 °C</span>
+            <span className="panel-badge mono">Jendela: 70–90 °C</span>
           </div>
           <ThermalSweepChart sweepData={sweepData} currentTempC={tempC} theme={theme} />
           <div style={{ marginTop: 10, fontSize: '0.79rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
-            Penambahan air ({waterWtPct} wt%) memutus jaringan ikatan hidrogen berlebih pada DES Kolin Klorida–Asam Sitrat,
-            menurunkan viskositas menjadi{' '}
+            Pengenceran air ({waterWtPct}% berat) mengencerkan ikatan hidrogen DES Asam Sitrat–Kolin Klorida,
+            menurunkan viskositas simulasi menjadi{' '}
             <span className="mono" style={{ color: 'var(--accent-warning)', fontWeight: 700 }}>
-              {metrics.viscosityMpas} mPa·s
+              {fmtId(metrics.viscosityMpas, 2)} mPa·s
             </span>{' '}
-            dan menaikkan koefisien difusi <span className="mono">D = {metrics.diffCoeff}×10⁻¹⁰ m²/s</span>.
+            dengan asumsi difusi <span className="mono">D = {fmtId(metrics.diffCoeff, 2)}×10⁻¹⁰ m²/s</span>.
           </div>
         </div>
       </section>
@@ -138,16 +139,16 @@ export function KineticsLabView({
           <div className="panel-header">
             <h2 className="panel-title">
               <Cpu size={17} color="var(--accent-primary)" />
-              <span>Efisiensi Pemulihan Logam Kritis ({FEEDSTOCK_PROFILES[chemistry].label})</span>
+              <span>Simulasi Pelindian Ilustratif ({FEEDSTOCK_PROFILES[chemistry].label})</span>
             </h2>
-            <span className="panel-badge mono">Surrogate XGBoost R² = 94,9%</span>
+            <span className="panel-badge mono">Acuan Bioleaching R² = 0,949</span>
           </div>
           {metalBars.map((m) => (
             <div className="progress-row" key={m.symbol}>
               <div className="progress-head">
                 <span style={{ fontWeight: 600 }}>{m.name}</span>
                 <span className="mono" style={{ color: m.color, fontWeight: 700 }}>
-                  {m.pct}%
+                  {fmtId(m.pct, 1)}%
                 </span>
               </div>
               <div className="progress-track">
@@ -211,41 +212,34 @@ export function ComplianceEconomicsView({ metrics, chemistry, tempC, triggerScen
 
   const complianceChecks = [
     {
-      name: 'pH Effluent Terolah (AIT-202)',
-      value: `${metrics.effluentPh}`,
-      limit: `${PP22_LIMITS.phMin.toFixed(1)} – ${PP22_LIMITS.phMax.toFixed(1)}`,
+      name: '[Efluen Cair] Indikator pH Pascanetralisasi (NT-201)',
+      value: `${fmtId(metrics.effluentPh, 2)}`,
+      limit: `${fmtId(PP22_LIMITS.phMin, 1)} – ${fmtId(PP22_LIMITS.phMax, 1)} (Kontrol Cair)`,
       ok: metrics.effluentPh >= PP22_LIMITS.phMin && metrics.effluentPh <= PP22_LIMITS.phMax,
     },
     {
-      name: 'Konduktivitas Listrik / TDS Proxy (AIT-202)',
-      value: `${metrics.effluentEc} mS/cm`,
-      limit: `≤ ${PP22_LIMITS.ecMaxMsCm} mS/cm`,
+      name: '[Efluen Cair] Indikator EC Internal (AIT-202)',
+      value: `${fmtId(metrics.effluentEc, 2)} mS/cm`,
+      limit: `≤ ${fmtId(PP22_LIMITS.ecMaxMsCm, 1)} mS/cm (Kontrol Cair)`,
       ok: metrics.effluentEc <= PP22_LIMITS.ecMaxMsCm,
     },
     {
-      name: 'Konsentrasi Kobalt Terlarut Keluaran',
-      value: `${metrics.effluentCoMgL} mg/L`,
-      limit: `≤ ${PP22_LIMITS.coMaxMgL} mg/L`,
-      ok: metrics.effluentCoMgL <= PP22_LIMITS.coMaxMgL,
-    },
-    {
-      name: 'Konsentrasi Nikel Terlarut Keluaran',
-      value: `${metrics.effluentNiMgL} mg/L`,
-      limit: `≤ ${PP22_LIMITS.niMaxMgL} mg/L`,
+      name: '[Estimasi Model] Nikel Terlarut Efluen (Non-Sensor)',
+      value: `${fmtId(metrics.effluentNiMgL, 2)} mg/L`,
+      limit: `≤ ${fmtId(PP22_LIMITS.niMaxMgL, 1)} mg/L (Skenario Model)`,
       ok: metrics.effluentNiMgL <= PP22_LIMITS.niMaxMgL,
     },
     {
-      name: 'Uji Lindi Residu Padat (TCLP Co)',
-      value: `${metrics.tclpCoMgL} mg/L`,
-      limit: `≤ ${PP22_LIMITS.tclpCoMaxMgL.toFixed(1)} mg/L`,
-      ok: metrics.tclpCoMgL <= PP22_LIMITS.tclpCoMaxMgL,
+      name: '[Residu Padat] Estimasi Ni (Simulasi) — Bukan Hasil Uji TCLP',
+      value: chemistry === 'LFP' ? 'Bebas Ni' : `${fmtId(metrics.tclpNiSimMgL, 2)} mg/L (Simulasi)`,
+      limit: `Acuan TCLP-B Lamp. XI: ≤ ${fmtId(PP22_LIMITS.tclpNiMaxMgL, 1)} mg/L`,
+      ok: metrics.tclpNiSimMgL <= PP22_LIMITS.tclpNiMaxMgL,
     },
   ];
 
-  const annualLiCarbTons = ((metrics.recoveredLiCarbKg * annualCapacityTons) / 1000).toFixed(1);
-  const annualMetalsTons = ((metrics.recoveredTransitionKg * annualCapacityTons) / 1000).toFixed(1);
-  const annualAggregateTons = ((metrics.ceramicAggregateKg * annualCapacityTons) / 1000).toFixed(0);
-  const annualCo2Tons = ((metrics.co2SavedKgPerTon * annualCapacityTons) / 1000).toFixed(0);
+  const annualLiCarbTons = fmtId((metrics.recoveredLiCarbKg * annualCapacityTons) / 1000, 1);
+  const annualMetalsTons = fmtId((metrics.recoveredTransitionKg * annualCapacityTons) / 1000, 1);
+  const annualCo2Tons = fmtId((metrics.co2SavedKgPerTon * annualCapacityTons) / 1000, 0);
 
   return (
     <div>
@@ -258,7 +252,7 @@ export function ComplianceEconomicsView({ metrics, chemistry, tempC, triggerScen
               ) : (
                 <ShieldCheck size={17} color="var(--accent-success)" />
               )}
-              <span>Matriks Kepatuhan PP No. 22/2021 &amp; Interlock Zero-Spill</span>
+              <span>Simulasi Indikator Proses &amp; Acuan PP No. 22/2021</span>
             </h2>
             <div style={{ display: 'flex', gap: 6 }}>
               <button className="btn btn-sm btn-danger" onClick={() => triggerScenario('EFFLUENT_SPIKE')}>
@@ -273,9 +267,9 @@ export function ComplianceEconomicsView({ metrics, chemistry, tempC, triggerScen
           <table className="scada-table">
             <thead>
               <tr>
-                <th>Parameter Sensor</th>
-                <th>Terbaca</th>
-                <th>Ambang Aman</th>
+                <th>Parameter Simulasi</th>
+                <th>Nilai Simulasi</th>
+                <th>Ambang Acuan</th>
                 <th>Status</th>
               </tr>
             </thead>
@@ -297,7 +291,7 @@ export function ComplianceEconomicsView({ metrics, chemistry, tempC, triggerScen
                       className={`pill ${row.ok ? 'pill-emerald' : 'pill-rose'}`}
                       style={{ padding: '4px 10px', fontSize: '0.72rem' }}
                     >
-                      {row.ok ? 'KOMPLIAN' : 'TRIP'}
+                      {row.ok ? 'DALAM BATAS' : 'TRIP'}
                     </span>
                   </td>
                 </tr>
@@ -316,8 +310,8 @@ export function ComplianceEconomicsView({ metrics, chemistry, tempC, triggerScen
             />
             <span>
               {metrics.interlockTriggered
-                ? 'Katup XV-201 TERKUNCI TERTUTUP! Seluruh larutan dialihkan ke Tangki Retensi TK-901 untuk netralisasi ulang.'
-                : 'Sistem fail-safe siaga (<0,2 detik). Residu padat lolos uji TCLP dan aman dijadikan bahan agregat keramik.'}
+                ? 'Skenario trip aktif: Katup XV-201 menutup jalur keluar & mengalihkan aliran ke Tangki Retensi TK-901.'
+                : 'Simulasi fail-safe siaga pascanetralisasi. Kepatuhan baku mutu air limbah dan uji TCLP wajib diverifikasi di lab terakreditasi (Co tidak tercantum di TCLP-A/B Lampiran XI).'}
             </span>
           </div>
         </div>
@@ -326,14 +320,14 @@ export function ComplianceEconomicsView({ metrics, chemistry, tempC, triggerScen
           <div className="panel-header">
             <h2 className="panel-title">
               <Factory size={17} color="var(--accent-primary)" />
-              <span>Simulasi Ekonomi Sirkular &amp; Valorisasi Zero-Waste</span>
+              <span>Proyeksi Skenario Sirkular (Ilustratif • Non-Eksperimental)</span>
             </h2>
             <span className="panel-badge mono">Umpan: {chemistry}</span>
           </div>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14, alignItems: 'center' }}>
             <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-              Skala Pabrik (Black Mass / thn):
+              Skenario Skala Umpan (Ilustratif):
             </span>
             {[100, 500, 2000].map((cap) => (
               <button
@@ -350,54 +344,54 @@ export function ComplianceEconomicsView({ metrics, chemistry, tempC, triggerScen
           <div className="sensor-grid">
             <div className="sensor-box">
               <div className="sensor-name">
-                <span>Produksi Li₂CO₃ Baterai-Grade</span>
+                <span>Target Li₂CO₃ (Ilustratif)</span>
                 <Leaf size={13} color="var(--accent-secondary)" />
               </div>
               <div className="sensor-val mono" style={{ color: 'var(--accent-secondary)' }}>
                 {annualLiCarbTons} ton/thn
               </div>
-              <div className="kpi-sub">{metrics.recoveredLiCarbKg} kg / ton umpan</div>
+              <div className="kpi-sub">{fmtId(metrics.recoveredLiCarbKg, 1)} kg / ton umpan</div>
             </div>
 
             <div className="sensor-box">
               <div className="sensor-name">
-                <span>Logam Transisi (Co / Ni / Mn)</span>
+                <span>Fraksi Ni / Co / Mn (Ilustratif)</span>
                 <Leaf size={13} color="var(--accent-success)" />
               </div>
               <div className="sensor-val mono" style={{ color: 'var(--accent-success)' }}>
                 {annualMetalsTons} ton/thn
               </div>
-              <div className="kpi-sub">{metrics.recoveredTransitionKg} kg / ton umpan</div>
+              <div className="kpi-sub">{fmtId(metrics.recoveredTransitionKg, 1)} kg / ton umpan</div>
             </div>
 
             <div className="sensor-box">
               <div className="sensor-name">
-                <span>Agregat Keramik Non-Struktural</span>
+                <span>Residu Stabilisasi Keramik</span>
                 <Factory size={13} color="var(--accent-violet)" />
               </div>
-              <div className="sensor-val mono" style={{ color: 'var(--accent-violet)' }}>
-                {annualAggregateTons} ton/thn
+              <div className="sensor-val mono" style={{ color: 'var(--accent-violet)', fontSize: '0.92rem' }}>
+                Memerlukan Uji Lab
               </div>
-              <div className="kpi-sub">Pemanfaatan residu bebas TCLP</div>
+              <div className="kpi-sub">Neraca massa &amp; TCLP PP 22/2021</div>
             </div>
 
             <div className="sensor-box">
               <div className="sensor-name">
-                <span>Reduksi Emisi (−39% GWP)</span>
+                <span>Acuan LCA NMC (−39% GWP)</span>
                 <ShieldCheck size={13} color="var(--accent-warning)" />
               </div>
               <div className="sensor-val mono" style={{ color: 'var(--accent-warning)' }}>
                 {annualCo2Tons} tCO₂e
               </div>
-              <div className="kpi-sub">Retensi regenerasi DES: {metrics.desReusePct}%</div>
+              <div className="kpi-sub">Asumsi retensi DES: {fmtId(metrics.desReusePct, 1)}%</div>
             </div>
           </div>
 
           <div className="alarm-item" style={{ marginTop: 12 }}>
-            Berbasis parameter operasi saat ini (T = <span className="mono">{tempC.toFixed(1)} °C</span>, viskositas{' '}
-            <span className="mono">η = {metrics.viscosityMpas} mPa·s</span>, recovery Li{' '}
-            <span className="mono">{metrics.liRecovery}%</span>), pendekatan <em>Urban Mining</em> ini mendukung
-            kemandirian rantai pasok baterai nasional (SDG 7, 12, 13) menuju Indonesia Emas 2045.
+            Berbasis asumsi skenario (<span className="mono">T = {fmtId(tempC, 1)} °C</span>, viskositas{' '}
+            <span className="mono">η = {fmtId(metrics.viscosityMpas, 2)} mPa·s</span>, simulasi Li{' '}
+            <span className="mono">{fmtId(metrics.liRecovery, 1)}%</span>); angka di atas merupakan estimasi ilustratif
+            sebelum verifikasi eksperimen DES dan TCLP.
           </div>
         </div>
       </section>

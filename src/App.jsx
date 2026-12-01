@@ -20,14 +20,17 @@ import {
   ShieldCheck,
   Sliders,
   Sparkles,
+  TrendingUp,
   Zap,
 } from 'lucide-react';
 import DigitalTwinPID from './components/DigitalTwinPID';
 import { FickCurveChart, MiniSparkline, SensorTrendChart } from './components/FickCharts';
 import { ComplianceEconomicsView, KineticsLabView } from './components/AnalyticsViews';
+import { ForecastView } from './components/ForecastView';
 import {
   computeLithioMetrics,
   FEEDSTOCK_PROFILES,
+  fmtId,
   generateInitialHistory,
 } from './utils/fickModel';
 import { getTheme, THEMES } from './utils/themes';
@@ -67,6 +70,7 @@ export default function App() {
   const pendingInjectionRef = useRef(false);
   const injectTimerRef = useRef(null);
   const elapsedRef = useRef(elapsedMin);
+  const totalMinRef = useRef(168);
   const phaseRef = useRef(phaseTick);
 
   useEffect(() => {
@@ -104,12 +108,12 @@ export default function App() {
     {
       time: nowTimeStr(),
       level: 'info',
-      msg: 'Inference Engine aktif: model stacking XGBoost (R² = 94,9%) & Hukum Difusi Fick online.',
+      msg: 'Model simulasi aktif: asumsi transfer bioleaching (R² = 0,949) & Hukum Fick Pertama.',
     },
     {
       time: nowTimeStr(),
       level: 'info',
-      msg: 'DES Kolin Klorida–Asam Sitrat (2:1) + 45 wt% air siap melindi umpan NMC-811.',
+      msg: 'DES Asam Sitrat–Kolin Klorida (2:1) + 45% berat air siap melindi umpan NMC-811.',
     },
   ]);
 
@@ -134,6 +138,7 @@ export default function App() {
   const triggerDesSwap = useCallback(
     (sourceLabel = 'Manual Operator') => {
       pendingInjectionRef.current = true;
+      totalMinRef.current += 10;
       elapsedRef.current = 28;
       setJustInjected(true);
       setElapsedMin(28);
@@ -156,6 +161,7 @@ export default function App() {
       const nextPhase = phaseRef.current + 1;
       phaseRef.current = nextPhase;
       setPhaseTick(nextPhase);
+      totalMinRef.current += 10;
 
       const prevElapsed = elapsedRef.current;
       let nextElapsed = prevElapsed >= 420 ? 32 : prevElapsed + 10;
@@ -193,6 +199,7 @@ export default function App() {
       ...prev.slice(-33),
       {
         t: elapsedMin,
+        tTotal: totalMinRef.current,
         conc: metrics.dissolvedConc,
         flux: metrics.fickFlux,
         ec: metrics.reactorEc,
@@ -237,13 +244,13 @@ export default function App() {
     } else if (mode === 'SATURATION') {
       elapsedRef.current = 380;
       setElapsedMin(380);
-      pushAlarm('warn', 'Peringatan AI: gradien dC/dx mendekati nol (jenuh ≥93%). Siapkan injeksi DES segar!');
+      pushAlarm('warn', 'Peringatan simulasi: gradien dC/dx mendekati nol (jenuh ≥93%). Memicu skenario injeksi DES segar.');
     } else if (mode === 'THERMAL_DRIFT') {
       setAiAuto(false);
       setTempC(95);
-      pushAlarm('warn', 'Anomali Suhu (>92 °C): risiko degradasi pelarut DES & penguapan air terdeteksi.');
+      pushAlarm('warn', 'Simulasi Anomali Suhu (>92 °C): potensi degradasi pelarut DES & penguapan air.');
     } else if (mode === 'EFFLUENT_SPIKE') {
-      pushAlarm('crit', 'INTERLOCK TRIP PP 22/2021! pH/EC buangan keluar batas aman → Katup XV-201 TERTUTUP otomatis.');
+      pushAlarm('crit', 'SIMULASI INTERLOCK TRIP PP 22/2021! Indikator pH/EC keluar batas aman → Katup XV-201 TERTUTUP.');
     }
   };
 
@@ -254,13 +261,13 @@ export default function App() {
       setTempC(82);
       setWaterWtPct(45);
       setPulpDensityGL(100);
-      pushAlarm('info', 'Preset AI Optimal diterapkan (82 °C, 45 wt% air, densitas pulp 100 g/L).');
+      pushAlarm('info', 'Skenario Optimal diterapkan (82,0 °C, 45% berat air, pulp 100 g/L).');
     } else if (preset === 'HIGH_MOBILITY') {
       setAiAuto(false);
       setTempC(88);
       setWaterWtPct(50);
       setPulpDensityGL(125);
-      pushAlarm('info', 'Preset Mobilitas Difusi Tinggi aktif (88 °C, 50 wt% air, 125 g/L).');
+      pushAlarm('info', 'Skenario Mobilitas Difusi Tinggi aktif (88,0 °C, 50% berat air, 125 g/L).');
     }
   };
 
@@ -270,6 +277,7 @@ export default function App() {
     setWaterWtPct(45);
     setPulpDensityGL(100);
     elapsedRef.current = 168;
+    totalMinRef.current = 168;
     setElapsedMin(168);
     setBatchCount(1);
     setAiAuto(true);
@@ -316,12 +324,12 @@ export default function App() {
   });
 
   const aiInsightText = metrics.interlockTriggered
-    ? `Katup XV-201 terkunci menutup buangan non-komplian (pH ${metrics.effluentPh} / EC ${metrics.effluentEc} mS/cm) dan mengalihkan arus ke TK-901.`
+    ? `Simulasi Trip: Katup XV-201 menutup jalur keluar (pH ${fmtId(metrics.effluentPh, 2)} / EC ${fmtId(metrics.effluentEc, 2)} mS/cm) dan mengalihkan arus ke TK-901.`
     : metrics.saturationPct >= 88
-    ? `Kejenuhan pelarut mencapai ${metrics.saturationPct}% (fluks J turun ke ${metrics.fickFlux} mmol/m²·s) — siap injeksi DES segar.`
+    ? `Simulasi kejenuhan mencapai ${fmtId(metrics.saturationPct, 1)}% (fluks J turun ke ${fmtId(metrics.fickFlux, 2)} mmol/m²·s) — skenario injeksi DES segar.`
     : tempC > 92
-    ? `Suhu jaket (${tempC.toFixed(1)} °C) melampaui batas optimal 90 °C; turunkan termal atau aktifkan AI Auto.`
-    : `Kendali PID & Model Fick stabil: D = ${metrics.diffCoeff}×10⁻¹⁰ m²/s | regenerasi DES terprediksi dalam ${Math.floor(
+    ? `Suhu simulasi (${fmtId(tempC, 1)} °C) melampaui batas optimal 90 °C; turunkan suhu atau aktifkan Mode Simulasi Auto.`
+    : `Model Fick I (asumsi D = ${fmtId(metrics.diffCoeff, 2)}×10⁻¹⁰ m²/s) & kendali PID simulasi stabil | regenerasi DES terestimasi dalam ${Math.floor(
         metrics.timeToSaturationMin / 60
       )}j ${metrics.timeToSaturationMin % 60}m.`;
 
@@ -332,41 +340,41 @@ export default function App() {
 
   const kpiCards = [
     {
-      label: 'Fluks Difusi Fick (J)',
-      value: `${metrics.fickFlux}`,
+      label: 'Fluks Fick J (Simulasi)',
+      value: `${fmtId(metrics.fickFlux, 2)}`,
       unit: 'mmol/m²·s',
-      sub: `J = −D(dC/dx) | dC/dx = ${metrics.concGradient} g/L·mm`,
+      sub: `J = −D(dC/dx) | dC/dx = ${fmtId(metrics.concGradient1e6, 2)}×10⁶ mol/m⁴`,
       color: 'var(--accent-secondary)',
       pct: Math.min(100, (metrics.fickFlux / metrics.maxFluxScale) * 100),
       spark: recentFlux,
       icon: <Activity size={15} color="var(--accent-secondary)" />,
     },
     {
-      label: 'Viskositas DES & Difusi (D)',
-      value: `${metrics.viscosityMpas}`,
+      label: 'Viskositas & Asumsi D DES',
+      value: `${fmtId(metrics.viscosityMpas, 2)}`,
       unit: 'mPa·s',
-      sub: `D = ${metrics.diffCoeff}×10⁻¹⁰ m²/s @ ${tempC.toFixed(1)} °C`,
+      sub: `Asumsi D = ${fmtId(metrics.diffCoeff, 2)}×10⁻¹⁰ m²/s @ ${fmtId(tempC, 1)} °C`,
       color: tempC > 92 ? 'var(--accent-danger)' : 'var(--accent-warning)',
       pct: Math.max(12, 100 - metrics.viscosityMpas * 1.4),
       spark: recentConc,
       icon: <Flame size={15} color="var(--accent-warning)" />,
     },
     {
-      label: 'Prediksi Pemulihan Logam (AI)',
-      value: `Li ${metrics.liRecovery}%`,
+      label: 'Skenario Pelindian (Ilustratif)',
+      value: `Li ${fmtId(metrics.liRecovery, 1)}%`,
       unit: '',
       sub:
         chemistry === 'LFP'
-          ? 'Pemulihan selektif LFP (bebas Co/Ni)'
-          : `Co ${metrics.coRecovery}% | Mn ${metrics.mnRecovery}% | Ni ${metrics.niRecovery}%`,
+          ? 'Skenario LFP (bebas Co/Ni/Mn; perlu uji lanjut)'
+          : `Co ${fmtId(metrics.coRecovery, 1)}% | Mn ${fmtId(metrics.mnRecovery, 1)}% | Ni ${fmtId(metrics.niRecovery, 1)}%`,
       color: 'var(--accent-success)',
       pct: metrics.liRecovery,
       spark: recentLi,
       icon: <Zap size={15} color="var(--accent-success)" />,
     },
     {
-      label: 'Kejenuhan Pelarut DES',
-      value: `${metrics.saturationPct}%`,
+      label: 'Simulasi Kejenuhan DES',
+      value: `${fmtId(metrics.saturationPct, 1)}%`,
       unit: '',
       sub: `Estimasi jenuh dalam ${Math.floor(metrics.timeToSaturationMin / 60)}j ${metrics.timeToSaturationMin % 60}m`,
       color: metrics.saturationPct >= 88 ? 'var(--accent-warning)' : 'var(--accent-violet)',
@@ -375,10 +383,10 @@ export default function App() {
       icon: <Gauge size={15} color="var(--accent-violet)" />,
     },
     {
-      label: 'Interlock PP No. 22/2021',
+      label: 'Simulasi Interlock PP 22/2021',
       value: metrics.interlockTriggered ? 'TERTUTUP' : 'TERBUKA',
       unit: '',
-      sub: `pH Out: ${metrics.effluentPh} | EC Out: ${metrics.effluentEc} mS/cm`,
+      sub: `pH Out: ${fmtId(metrics.effluentPh, 2)} | EC Out: ${fmtId(metrics.effluentEc, 2)} mS/cm`,
       color: metrics.interlockTriggered ? 'var(--accent-danger)' : 'var(--accent-success)',
       pct: 100,
       spark: null,
@@ -402,16 +410,15 @@ export default function App() {
             <div>
               <h1 className="brand-title display-font">
                 <span>LITHIO-AI</span>
-                <span className="brand-chip">DIGITAL TWIN &amp; SCADA</span>
+                <span className="brand-chip">SIMULASI KONSEPTUAL SCADA</span>
               </h1>
               <div className="brand-sub">
-                Closed-Loop DES Hydrometallurgy • Hukum Difusi Fick • Prediksi XGBoost (R² = 94,9%) • PP No. 22/2021
+                Simulasi DES (2:1 Asam Sitrat–ChCl) • Model Fick I (Asumsi D) • Transfer R² = 0,949 • Non-Fisik
               </div>
             </div>
           </div>
 
           <div className="topbar-actions">
-            {/* Curated Color Theme Switcher */}
             <div className="theme-switcher" role="group" aria-label="Pilih Tema Warna">
               <Palette size={14} color="var(--text-muted)" style={{ margin: '0 4px 0 6px' }} aria-hidden="true" />
               {Object.values(THEMES).map((t) => (
@@ -441,7 +448,7 @@ export default function App() {
               }}
             >
               <option value="NMC">Umpan: NMC-811 Black Mass</option>
-              <option value="LFP">Umpan: LFP Cathode Powder</option>
+              <option value="LFP">Umpan: LFP Cathode (Adaptasi)</option>
               <option value="MIXED">Umpan: Mixed NMC + LFP</option>
             </select>
 
@@ -452,11 +459,11 @@ export default function App() {
               onClick={() => {
                 const next = !aiAuto;
                 setAiAuto(next);
-                pushAlarm('info', next ? 'Kendali Auto-Optimizer AI diaktifkan.' : 'Dialihkan ke kendali manual operator.');
+                pushAlarm('info', next ? 'Mode Simulasi Auto diaktifkan.' : 'Dialihkan ke skenario setpoint manual.');
               }}
             >
               <Cpu size={15} />
-              {aiAuto ? 'AI Auto: ON' : 'AI Auto: OFF'}
+              {aiAuto ? 'Mode Simulasi: Auto' : 'Mode Simulasi: Manual'}
             </button>
 
             <button type="button" aria-pressed={!running} className="btn" onClick={() => setRunning((r) => !r)}>
@@ -472,7 +479,7 @@ export default function App() {
         </header>
 
         {/* SUB-NAVIGATION TABS & LIVE SPEED */}
-        <nav className="nav-bar" aria-label="Navigasi Workspace SCADA">
+        <nav className="nav-bar" aria-label="Navigasi Antarmuka Simulasi">
           <div className="tab-group" role="tablist">
             <button
               type="button"
@@ -482,7 +489,7 @@ export default function App() {
               onClick={() => setActiveTab('scada')}
             >
               <Cpu size={15} />
-              SCADA &amp; Digital Twin
+              Simulasi SCADA &amp; P&amp;ID
             </button>
             <button
               type="button"
@@ -492,7 +499,7 @@ export default function App() {
               onClick={() => setActiveTab('kinetics')}
             >
               <FlaskConical size={15} />
-              Lab Kinetika Fick &amp; AI
+              Lab Kinetika Fick &amp; Transfer AI
             </button>
             <button
               type="button"
@@ -502,7 +509,17 @@ export default function App() {
               onClick={() => setActiveTab('compliance')}
             >
               <Factory size={15} />
-              PP 22/2021 &amp; Ekonomi Sirkular
+              PP 22/2021 &amp; Proyeksi Sirkular
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'forecast'}
+              className={`tab-btn ${activeTab === 'forecast' ? 'active' : ''}`}
+              onClick={() => setActiveTab('forecast')}
+            >
+              <TrendingUp size={15} />
+              Forecast &amp; Proyeksi 2045
             </button>
           </div>
 
@@ -516,23 +533,23 @@ export default function App() {
                   className={`speed-btn ${speedMultiplier === sp ? 'active' : ''}`}
                   onClick={() => setSpeedMultiplier(sp)}
                 >
-                  {sp}x
+                  {sp}×
                 </button>
               ))}
             </div>
             <span className="meta-chip">
               <span className={`dot ${running ? 'dot-green live-beacon' : 'dot-amber'}`} />
-              {running ? 'LIVE' : 'JEDA'}
+              {running ? 'SIMULASI AKTIF' : 'JEDA'}
             </span>
             <span className="meta-chip">Siklus #{batchCount} • t = {elapsedMin} m</span>
             <span className="meta-chip" style={{ color: 'var(--accent-success)', fontWeight: 700 }}>
-              −39% GWP
+              Acuan LCA NMC: −39% GWP
             </span>
           </div>
         </nav>
 
         <main>
-          {/* AI COPILOT / SAFETY ANNUNCIATOR */}
+          {/* ASISTEN SIMULASI / SAFETY ANNUNCIATOR */}
           {metrics.status !== 'OPTIMAL' ? (
             <div className={`annunciator ${metrics.interlockTriggered ? 'annunciator-crit' : 'annunciator-warn'}`}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -543,14 +560,14 @@ export default function App() {
                 <div>
                   <strong>
                     {metrics.interlockTriggered
-                      ? 'SAFETY INTERLOCK TRIP (PP No. 22/2021): '
-                      : 'PERINGATAN OPERASI REAKTOR: '}
+                      ? 'SIMULASI INTERLOCK TRIP (PP No. 22/2021): '
+                      : 'PERINGATAN SKENARIO REAKTOR: '}
                   </strong>
                   <span>{aiInsightText}</span>
                 </div>
               </div>
               <button className="btn btn-sm btn-active-emerald" onClick={() => triggerScenario('NORMAL')}>
-                Pulihkan Operasi Normal
+                Pulihkan Skenario Normal
               </button>
             </div>
           ) : (
@@ -558,13 +575,13 @@ export default function App() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
                 <Bot size={17} color="var(--accent-primary)" style={{ flexShrink: 0 }} />
                 <div>
-                  <strong style={{ color: 'var(--accent-primary)' }}>AI Copilot Advisor: </strong>
+                  <strong style={{ color: 'var(--accent-primary)' }}>Asisten Simulasi Proses: </strong>
                   <span style={{ color: 'var(--text-secondary)' }}>{aiInsightText}</span>
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 7 }}>
                 <button className="btn btn-sm btn-primary" onClick={() => triggerDesSwap('Injeksi Manual')}>
-                  <Droplets size={13} /> Injeksi DES Segar
+                  <Droplets size={13} /> Simulasi Injeksi DES
                 </button>
               </div>
             </div>
@@ -604,7 +621,7 @@ export default function App() {
                   <div className="panel-header">
                     <h2 className="panel-title">
                       <Cpu size={17} color="var(--accent-primary)" />
-                      <span>Digital Twin P&amp;ID Reaktor Hidrometalurgi (ISA-5.1)</span>
+                      <span>P&amp;ID Konseptual Reaktor (Adopsi ISA-5.1 • Simulasi)</span>
                     </h2>
                     <span className="panel-badge mono">Klik unit P&amp;ID untuk inspeksi</span>
                   </div>
@@ -630,7 +647,7 @@ export default function App() {
                     </h2>
                     <div style={{ display: 'flex', gap: 6 }}>
                       <button className="btn btn-sm" onClick={() => applyPreset('OPTIMAL')}>
-                        <Sparkles size={12} color="var(--accent-success)" /> Optimal AI
+                        <Sparkles size={12} color="var(--accent-success)" /> Skenario Optimal
                       </button>
                       <button className="btn btn-sm" onClick={() => applyPreset('HIGH_MOBILITY')}>
                         Difusi Cepat
@@ -645,7 +662,7 @@ export default function App() {
                         className="mono"
                         style={{ color: tempC > 92 ? 'var(--accent-danger)' : 'var(--accent-warning)' }}
                       >
-                        {tempC.toFixed(1)} °C
+                        {fmtId(tempC, 1)} °C
                       </strong>
                     </div>
                     <input
@@ -671,9 +688,9 @@ export default function App() {
 
                   <div className="slider-row">
                     <div className="slider-head">
-                      <label htmlFor="slider-water">Fraksi Air pada DES ChCl–Sitrat</label>
+                      <label htmlFor="slider-water">Fraksi Air pada DES Asam Sitrat–ChCl (2:1)</label>
                       <strong className="mono" style={{ color: 'var(--accent-secondary)' }}>
-                        {waterWtPct} wt%
+                        {waterWtPct}% berat
                       </strong>
                     </div>
                     <input
@@ -688,9 +705,9 @@ export default function App() {
                       onChange={(e) => setWaterWtPct(Number(e.target.value))}
                     />
                     <div className="slider-target mono">
-                      <span>15 wt% (kental)</span>
-                      <span style={{ color: 'var(--accent-secondary)', fontWeight: 600 }}>Target: 35–50 wt%</span>
-                      <span>60 wt%</span>
+                      <span>15% (kental)</span>
+                      <span style={{ color: 'var(--accent-secondary)', fontWeight: 600 }}>Target: 35–50% berat</span>
+                      <span>60% berat</span>
                     </div>
                   </div>
 
@@ -729,7 +746,7 @@ export default function App() {
                       letterSpacing: '0.04em',
                     }}
                   >
-                    SIMULASI PENGUJIAN ANOMALI &amp; AUDIT:
+                    SIMULASI SKENARIO ANOMALI &amp; AUDIT:
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                     <button
@@ -767,25 +784,25 @@ export default function App() {
                   <div className="sensor-grid" style={{ marginTop: 12 }}>
                     <div className="sensor-box">
                       <div className="sensor-name">
-                        <span>AIT-101 pH Reaktor</span>
+                        <span>AIT-101 pH (Simulasi)</span>
                         <span className="mono">INLINE</span>
                       </div>
                       <div className="sensor-val mono" style={{ color: 'var(--accent-secondary)' }}>
-                        {metrics.reactorPh}
+                        {fmtId(metrics.reactorPh, 2)}
                       </div>
                     </div>
                     <div className="sensor-box">
                       <div className="sensor-name">
-                        <span>AIT-101 EC Reaktor</span>
+                        <span>AIT-101 EC (Simulasi)</span>
                         <span className="mono">PTFE</span>
                       </div>
                       <div className="sensor-val mono" style={{ color: 'var(--accent-violet)' }}>
-                        {metrics.reactorEc} mS/cm
+                        {fmtId(metrics.reactorEc, 1)} mS/cm
                       </div>
                     </div>
                     <div className="sensor-box">
                       <div className="sensor-name">
-                        <span>AIT-101 ORP Reaktor</span>
+                        <span>AIT-101 ORP (Simulasi)</span>
                         <span className="mono">REDOX</span>
                       </div>
                       <div className="sensor-val mono" style={{ color: 'var(--accent-warning)' }}>
@@ -794,14 +811,14 @@ export default function App() {
                     </div>
                     <div className="sensor-box">
                       <div className="sensor-name">
-                        <span>FIT-201 Aliran Keluar</span>
+                        <span>FIT-201 Aliran (Simulasi)</span>
                         <span className="mono">LOOP</span>
                       </div>
                       <div
                         className="sensor-val mono"
                         style={{ color: metrics.interlockTriggered ? 'var(--accent-danger)' : 'var(--accent-success)' }}
                       >
-                        {metrics.effluentFlow} L/jam
+                        {fmtId(metrics.effluentFlow, 1)} L/jam
                       </div>
                     </div>
                   </div>
@@ -813,7 +830,7 @@ export default function App() {
                   <div className="panel-header">
                     <h2 className="panel-title">
                       <Activity size={16} color="var(--accent-secondary)" />
-                      <span>Kurva Kinetika Hukum Fick &amp; Prediksi Titik Jenuh AI</span>
+                      <span>Simulasi Kurva Fick I &amp; Kejenuhan</span>
                     </h2>
                     <span className="panel-badge mono">Oscilloscope • {history.length} titik</span>
                   </div>
@@ -829,7 +846,7 @@ export default function App() {
                   <div className="panel-header">
                     <h2 className="panel-title">
                       <Gauge size={16} color="var(--accent-violet)" />
-                      <span>Tren Sensor Inline Waktu Nyata (Song et al., 2025)</span>
+                      <span>Simulasi Tren Sensor (Song et al., 2025)</span>
                     </h2>
                     <span className="panel-badge mono">Skala PID 40–100 °C</span>
                   </div>
@@ -842,18 +859,18 @@ export default function App() {
                   <div className="panel-header">
                     <h2 className="panel-title">
                       <CheckCircle2 size={16} color="var(--accent-success)" />
-                      <span>Status Bus Instrumentasi Lapangan (PTFE-Protected)</span>
+                      <span>Visualisasi Status Instrumentasi (Konseptual)</span>
                     </h2>
-                    <span className="panel-badge mono">Modbus/OPC-UA Ready</span>
+                    <span className="panel-badge mono">Simulasi Antarmuka Komunikasi</span>
                   </div>
                   <div className="bus-grid">
                     {[
-                      { id: 'TIT-101', desc: 'Sensor Suhu DES', ok: tempC <= 92 },
-                      { id: 'AIT-101A', desc: 'pH Probe (Borosilikat)', ok: true },
-                      { id: 'AIT-101B', desc: 'EC Probe (PTFE)', ok: true },
-                      { id: 'AIT-101C', desc: 'ORP Redox Sensor', ok: true },
-                      { id: 'AIT-202', desc: 'Monitor Effluent PP 22/21', ok: !metrics.interlockTriggered },
-                      { id: 'XV-201', desc: 'Katup Solenoid Fail-Safe', ok: !metrics.interlockTriggered },
+                      { id: 'TIT-101', desc: 'Sensor Suhu DES (Simulasi)', ok: tempC <= 92 },
+                      { id: 'AIT-101A', desc: 'pH Probe Borosilikat (Konsep)', ok: true },
+                      { id: 'AIT-101B', desc: 'EC Probe PTFE (Konsep)', ok: true },
+                      { id: 'AIT-101C', desc: 'ORP Redox Sensor (Konsep)', ok: true },
+                      { id: 'NT-201', desc: 'Unit Netralisasi & AIT-202', ok: !metrics.interlockTriggered },
+                      { id: 'XV-201', desc: 'Katup Interlock Pascanetralisasi', ok: !metrics.interlockTriggered },
                     ].map((item) => (
                       <div className="bus-item" key={item.id}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -870,7 +887,7 @@ export default function App() {
                   <div className="panel-header">
                     <h2 className="panel-title">
                       <AlertTriangle size={16} color="var(--accent-warning)" />
-                      <span>Alarm &amp; Event Historian (ISA-18.2)</span>
+                      <span>Log Simulasi &amp; Peringatan (Adopsi ISA-18.2)</span>
                     </h2>
                     <div style={{ display: 'flex', gap: 5 }}>
                       {[
@@ -933,11 +950,23 @@ export default function App() {
               triggerScenario={triggerScenario}
             />
           )}
+
+          {activeTab === 'forecast' && (
+            <ForecastView
+              tempC={tempC}
+              waterWtPct={waterWtPct}
+              pulpDensityGL={pulpDensityGL}
+              elapsedMin={elapsedMin}
+              chemistry={chemistry}
+              metrics={metrics}
+              theme={theme}
+            />
+          )}
         </main>
 
         <footer className="scada-footer mono">
-          <span>LITHIO-AI • Closed-Loop DES Hydrometallurgy Digital Twin</span>
-          <span>Tema: {theme.label} (WCAG AA Contrast) • Kepatuhan PP No. 22/2021</span>
+          <span>LITHIO-AI • Antarmuka Simulasi Web Konseptual (Bukan Perangkat Fisik)</span>
+          <span>Tema: {theme.label} (WCAG AA) • Seluruh Angka Bersifat Simulasi/Literatur</span>
         </footer>
       </div>
     </div>

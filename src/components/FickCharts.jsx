@@ -1,4 +1,5 @@
 import React, { memo, useState } from 'react';
+import { fmtId } from '../utils/fickModel';
 
 function nearestIndexFromEvent(e, w, padL, plotW, count) {
   const rect = e.currentTarget.getBoundingClientRect();
@@ -102,7 +103,7 @@ export const FickCurveChart = memo(function FickCurveChart({ history, cSat, maxF
                 {(maxC * (1 - f)).toFixed(0)}
               </text>
               <text x={padL + plotW + 6} y={y + 3} textAnchor="start" fill={c.emerald} fontSize="8.5" fontFamily="JetBrains Mono">
-                {(maxJ * (1 - f)).toFixed(0)}
+                {fmtId(maxJ * (1 - f), 1)}
               </text>
             </g>
           );
@@ -111,7 +112,7 @@ export const FickCurveChart = memo(function FickCurveChart({ history, cSat, maxF
         <rect x={padL} y={satY} width={plotW} height={Math.max(2, sat90Y - satY)} fill="rgba(245, 158, 11, 0.12)" />
         <line x1={padL} y1={satY} x2={padL + plotW} y2={satY} stroke={c.amber} strokeDasharray="4 3" strokeWidth="1.3" />
         <text x={padL + 6} y={satY - 4} fill={c.amber} fontSize="8.3" fontFamily="JetBrains Mono" fontWeight="600">
-          C_sat AI = {cSat} g/L (Zona Injeksi DES ≥90%)
+          C_sat (Simulasi) = {fmtId(cSat, 1)} g/L (Zona Injeksi ≥90%)
         </text>
 
         {data.map((d, idx) => {
@@ -163,7 +164,7 @@ export const FickCurveChart = memo(function FickCurveChart({ history, cSat, maxF
           const idx = Math.min(data.length - 1, Math.round(frac * Math.max(0, data.length - 1)));
           return (
             <text key={frac} x={toX(idx)} y={padT + plotH + 14} textAnchor="middle" fill={c.textMuted} fontSize="8.3" fontFamily="JetBrains Mono">
-              {data[idx]?.t ?? 0}m
+              {data[idx]?.tTotal ?? data[idx]?.t ?? 0}m
             </text>
           );
         })}
@@ -178,11 +179,11 @@ export const FickCurveChart = memo(function FickCurveChart({ history, cSat, maxF
 
         <rect x={padL} y={h - 11} width="10" height="3" fill={c.cyan} />
         <text x={padL + 14} y={h - 7} fill={c.textSub} fontSize="8.3">
-          C(t): <tspan fill={c.cyan} fontFamily="JetBrains Mono" fontWeight="700">{latest.conc} g/L</tspan>
+          C(t): <tspan fill={c.cyan} fontFamily="JetBrains Mono" fontWeight="700">{fmtId(latest.conc, 2)} g/L</tspan>
         </text>
         <rect x={padL + 150} y={h - 11} width="10" height="3" fill={c.emerald} />
         <text x={padL + 164} y={h - 7} fill={c.textSub} fontSize="8.3">
-          Fluks J: <tspan fill={c.emerald} fontFamily="JetBrains Mono" fontWeight="700">{latest.flux} mmol/m²·s</tspan>
+          Fluks J: <tspan fill={c.emerald} fontFamily="JetBrains Mono" fontWeight="700">{fmtId(latest.flux, 2)} mmol/m²·s</tspan>
         </text>
       </svg>
 
@@ -203,11 +204,11 @@ export const FickCurveChart = memo(function FickCurveChart({ history, cSat, maxF
             boxShadow: 'var(--shadow-panel)',
           }}
         >
-          <div style={{ color: 'var(--text-muted)' }}>Siklus t = {active.t} menit</div>
+          <div style={{ color: 'var(--text-muted)' }}>Waktu total = {active.tTotal ?? active.t} m (Siklus: {active.t} m)</div>
           <div style={{ color: 'var(--accent-secondary)', fontWeight: 700 }}>
-            Conc: {active.conc} g/L ({active.saturationPct}%)
+            Conc: {fmtId(active.conc, 2)} g/L ({fmtId(active.saturationPct, 1)}%)
           </div>
-          <div style={{ color: 'var(--accent-success)', fontWeight: 700 }}>Fluks J: {active.flux} mmol/m²·s</div>
+          <div style={{ color: 'var(--accent-success)', fontWeight: 700 }}>Fluks J: {fmtId(active.flux, 2)} mmol/m²·s</div>
         </div>
       )}
     </div>
@@ -332,7 +333,7 @@ export const SensorTrendChart = memo(function SensorTrendChart({ history, theme 
           const idx = Math.min(data.length - 1, Math.round(frac * Math.max(0, data.length - 1)));
           return (
             <text key={frac} x={toX(idx)} y={padT + plotH + 14} textAnchor="middle" fill={c.textMuted} fontSize="8.3" fontFamily="JetBrains Mono">
-              {data[idx]?.t ?? 0}m
+              {data[idx]?.tTotal ?? data[idx]?.t ?? 0}m
             </text>
           );
         })}
@@ -347,17 +348,17 @@ export const SensorTrendChart = memo(function SensorTrendChart({ history, theme 
 
         <rect x={padL} y={h - 11} width="10" height="3" fill={c.violet} />
         <text x={padL + 14} y={h - 7} fill={c.textSub} fontSize="8.2">
-          EC: <tspan fill={c.violet} fontFamily="JetBrains Mono" fontWeight="700">{latest.ec}</tspan>
+          EC: <tspan fill={c.violet} fontFamily="JetBrains Mono" fontWeight="700">{fmtId(latest.ec, 1)}</tspan>
         </text>
         <rect x={padL + 92} y={h - 11} width="10" height="3" fill={c.amber} />
         <text x={padL + 106} y={h - 7} fill={c.textSub} fontSize="8.2">
-          Suhu: <tspan fill={c.amber} fontFamily="JetBrains Mono" fontWeight="700">{latest.temp}°C</tspan>
+          Suhu: <tspan fill={c.amber} fontFamily="JetBrains Mono" fontWeight="700">{fmtId(latest.temp, 1)}°C</tspan>
         </text>
         {showPh && (
           <>
             <rect x={padL + 195} y={h - 11} width="10" height="3" fill={c.emerald} />
             <text x={padL + 209} y={h - 7} fill={c.textSub} fontSize="8.2">
-              pH: <tspan fill={c.emerald} fontFamily="JetBrains Mono" fontWeight="700">{latest.ph}</tspan>
+              pH: <tspan fill={c.emerald} fontFamily="JetBrains Mono" fontWeight="700">{fmtId(latest.ph, 2)}</tspan>
             </text>
           </>
         )}
@@ -380,11 +381,11 @@ export const SensorTrendChart = memo(function SensorTrendChart({ history, theme 
             boxShadow: 'var(--shadow-panel)',
           }}
         >
-          <div style={{ color: 'var(--text-muted)' }}>Siklus t = {active.t} menit</div>
+          <div style={{ color: 'var(--text-muted)' }}>Waktu total = {active.tTotal ?? active.t} m (Siklus: {active.t} m)</div>
           <div style={{ color: 'var(--accent-violet)', fontWeight: 700 }}>
-            EC: {active.ec} mS/cm | pH: {active.ph}
+            EC: {fmtId(active.ec, 1)} mS/cm | pH: {fmtId(active.ph, 2)}
           </div>
-          <div style={{ color: 'var(--accent-warning)', fontWeight: 700 }}>Suhu: {active.temp} °C</div>
+          <div style={{ color: 'var(--accent-warning)', fontWeight: 700 }}>Suhu: {fmtId(active.temp, 1)} °C</div>
         </div>
       )}
     </div>
@@ -453,9 +454,9 @@ export const SpatialDiffusionChart = memo(function SpatialDiffusionChart({
       })}
 
       <rect x={padL} y={padT} width="12" height={plotH} fill="rgba(245, 158, 11, 0.16)" />
-      <rect x={padL + 16} y={padT + 3} width="176" height="16" rx="4" fill={c.badgeBg} stroke={c.amber} strokeWidth="0.9" />
+      <rect x={padL + 16} y={padT + 3} width="182" height="16" rx="4" fill={c.badgeBg} stroke={c.amber} strokeWidth="0.9" />
       <text x={padL + 22} y={padT + 14} fill={c.amber} fontSize="8.2" fontFamily="JetBrains Mono" fontWeight="600">
-        Permukaan Katoda (C_s = {cSat} g/L)
+        Permukaan Katoda (C_s = {fmtId(cSat, 1)} g/L)
       </text>
 
       <path d={areaPath} fill="url(#spatialGrad)" />
@@ -464,16 +465,16 @@ export const SpatialDiffusionChart = memo(function SpatialDiffusionChart({
       <circle cx={toX(0)} cy={toY(cSat)} r="4" fill={c.amber} />
       <circle cx={toX(profile.length - 1)} cy={endY} r="4.5" fill={c.cyan} stroke={c.canvas} strokeWidth="1.3" />
 
-      <rect x={padL + plotW - 118} y={badgeY} width="114" height="17" rx="4" fill={c.badgeBg} stroke={c.cyan} strokeWidth="0.9" />
-      <text x={padL + plotW - 61} y={badgeY + 11.5} textAnchor="middle" fill={c.cyan} fontSize="8.2" fontFamily="JetBrains Mono" fontWeight="600">
-        Bulk DES: {dissolvedConc} g/L
+      <rect x={padL + plotW - 120} y={badgeY} width="116" height="17" rx="4" fill={c.badgeBg} stroke={c.cyan} strokeWidth="0.9" />
+      <text x={padL + plotW - 62} y={badgeY + 11.5} textAnchor="middle" fill={c.cyan} fontSize="8.2" fontFamily="JetBrains Mono" fontWeight="600">
+        Bulk DES: {fmtId(dissolvedConc, 2)} g/L
       </text>
 
       <text x={padL} y={padT + plotH + 15} fill={c.textMuted} fontSize="8.5" fontFamily="JetBrains Mono">
         x = 0 mm
       </text>
-      <text x={padL + plotW / 2} y={padT + plotH + 15} textAnchor="middle" fill={c.emerald} fontSize="8.3" fontFamily="JetBrains Mono" fontWeight="600">
-        dC/dx = {concGradient} g/L·mm → J = {fickFlux}
+      <text x={padL + plotW / 2} y={padT + plotH + 15} textAnchor="middle" fill={c.emerald} fontSize="8.1" fontFamily="JetBrains Mono" fontWeight="600">
+        dC/dx = {fmtId(concGradient, 2)}×10⁶ mol/m⁴ → J = {fmtId(fickFlux, 2)} mmol/m²·s
       </text>
       <text x={padL + plotW} y={padT + plotH + 15} textAnchor="end" fill={c.textMuted} fontSize="8.5" fontFamily="JetBrains Mono">
         δ = 0,12 mm
@@ -543,7 +544,7 @@ export const ThermalSweepChart = memo(function ThermalSweepChart({ sweepData, cu
 
       <rect x={(optX1 + optX2) / 2 - 70} y={padT + 3} width="140" height="16" rx="4" fill={c.sweetSpotBg} stroke={c.emerald} strokeWidth="0.9" />
       <text x={(optX1 + optX2) / 2} y={padT + 14} textAnchor="middle" fill={c.emerald} fontSize="8" fontFamily="JetBrains Mono" fontWeight="600">
-        AI Sweet Spot (75–88 °C)
+        Zona Simulasi (70–90 °C)
       </text>
 
       <rect x={Math.min(curX + 4, padL + plotW - 68)} y={padT + plotH - 20} width="64" height="15" rx="4" fill={c.badgeBg} stroke={c.amber} strokeWidth="0.9" />
@@ -560,7 +561,7 @@ export const ThermalSweepChart = memo(function ThermalSweepChart({ sweepData, cu
       <rect x={padL + 8} y={h - 11} width="10" height="3" fill={c.rose} />
       <text x={padL + 22} y={h - 7} fill={c.textSub} fontSize="8.4">Viskositas DES (mPa·s)</text>
       <rect x={padL + 172} y={h - 11} width="10" height="3" fill={c.emerald} />
-      <text x={padL + 186} y={h - 7} fill={c.textSub} fontSize="8.4">Pemulihan Li (%)</text>
+      <text x={padL + 186} y={h - 7} fill={c.textSub} fontSize="8.4">Skenario Li (%)</text>
     </svg>
   );
 });

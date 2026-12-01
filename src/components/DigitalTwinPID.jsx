@@ -1,5 +1,6 @@
 import React, { memo, useState } from 'react';
 import { Info } from 'lucide-react';
+import { fmtId } from '../utils/fickModel';
 
 const DigitalTwinPID = memo(function DigitalTwinPID({
   tempC,
@@ -22,52 +23,61 @@ const DigitalTwinPID = memo(function DigitalTwinPID({
 
   const nodeSpecs = {
     AI: {
-      tag: 'AI-INF-01',
-      title: 'Inference Engine (XGBoost R² = 94,9% + Hukum Fick)',
-      status: aiAuto ? 'Auto-Optimizer Aktif' : 'Override Manual Operator',
-      detail: `Memantau dC/dx (${metrics.concGradient} g/L·mm) tiap detik. ${
+      tag: 'SIM-INF-01',
+      title: 'Model Transfer Konsep (Acuan Bioleaching R² = 0,949 + Fick I)',
+      status: aiAuto ? 'Mode Simulasi Auto' : 'Setpoint Manual',
+      detail: `Simulasi gradien dC/dx = ${fmtId(metrics.concGradient1e6, 2)}×10⁶ mol/m⁴ (basis Li⁺). ${
         isSatWarn
-          ? 'Mendekati kejenuhan ≥88% — menjadwalkan regenerasi DES otomatis.'
-          : 'Mengunci rasio air–DES dan suhu jaket di jendela difusi optimal.'
+          ? 'Mendekati kejenuhan ilustratif ≥88% — memicu skenario regenerasi DES.'
+          : 'Mempertahankan jendela rasio air–DES dan suhu simulasi.'
       }`,
     },
     UMPAN: {
       tag: 'FD-101 / FIT-101',
-      title: `Sistem Umpan ${chemistry} Black Mass & DES ChCl–Sitrat`,
-      status: `Aliran ${metrics.flowIn} L/jam | Pulp ${pulpDensityGL} g/L`,
-      detail: `Pelarut Deep Eutectic Solvent Kolin Klorida–Asam Sitrat (2:1) diencerkan ${waterWtPct} wt% air untuk menurunkan viskositas menjadi ${metrics.viscosityMpas} mPa·s.`,
+      title: `Simulasi Umpan ${chemistry} & DES Sitrat–ChCl`,
+      status: `Aliran ${fmtId(metrics.flowIn, 1)} L/jam | Pulp ${pulpDensityGL} g/L`,
+      detail: `Kandidat pelarut DES Asam Sitrat–Kolin Klorida (rasio 2:1) diencerkan ${waterWtPct}% berat air; viskositas simulasi ${fmtId(metrics.viscosityMpas, 2)} mPa·s.`,
     },
     R101: {
       tag: 'R-101 / TIC-101 / AIT-101',
-      title: 'Reaktor Pelindian Hidrometalurgi DES Terkendali',
-      status: `T = ${tempC.toFixed(1)} °C | Jenuh = ${metrics.saturationPct}%`,
-      detail: `Fluks Fick J = ${metrics.fickFlux} mmol/m²·s | D = ${metrics.diffCoeff}×10⁻¹⁰ m²/s | pH ${metrics.reactorPh} | EC ${metrics.reactorEc} mS/cm | ORP ${metrics.reactorOrp} mV.`,
+      title: 'Simulasi Konseptual Reaktor Pelindian DES',
+      status: `T = ${fmtId(tempC, 1)} °C | Jenuh Simulasi = ${fmtId(metrics.saturationPct, 1)}%`,
+      detail: `Fluks Fick J = ${fmtId(metrics.fickFlux, 2)} mmol/m²·s | Asumsi D = ${fmtId(metrics.diffCoeff, 2)}×10⁻¹⁰ m²/s | pH ${fmtId(metrics.reactorPh, 2)} | EC ${fmtId(metrics.reactorEc, 1)} mS/cm | ORP ${metrics.reactorOrp} mV.`,
+    },
+    NT201: {
+      tag: 'NT-201 / UNIT NETRALISASI',
+      title: 'Unit Netralisasi Awal Sebelum Sensor Keluaran',
+      status: `Keluaran Pascanetralisasi: pH ${fmtId(metrics.effluentPh, 2)} | EC ${fmtId(metrics.effluentEc, 2)} mS/cm`,
+      detail: 'Menyeimbangkan pH keluaran agar indikator kontrol pH dan EC pada AIT-202 terbaca sebelum katup pengaman XV-201.',
     },
     XV201: {
-      tag: 'XV-201 / SIF-201 (ISA-84)',
-      title: 'Katup Solenoid Interlock Keselamatan Lingkungan',
-      status: isTripped ? 'TERTUTUP OTOMATIS (< 0,2 detik)' : 'TERBUKA NORMAL',
+      tag: 'XV-201 / SIF-201 (KONSEPTUAL)',
+      title: 'Katup Pengaman Interlock Pascanetralisasi',
+      status: isTripped ? 'TERTUTUP OTOMATIS (SIMULASI)' : 'TERBUKA (ALIRAN NORMAL)',
       detail: isTripped
-        ? `Bypass aktif karena buangan melampaui ambang PP 22/2021 (pH ${metrics.effluentPh}, EC ${metrics.effluentEc} mS/cm). Zero Liquid Discharge terjaga.`
-        : `Sensor AIT-202 terverifikasi aman (pH ${metrics.effluentPh}, EC ${metrics.effluentEc} mS/cm). Aliran menuju unit presipitasi selektif.`,
+        ? `Bypass aktif karena indikator proses pascanetralisasi melewati ambang (pH ${fmtId(metrics.effluentPh, 2)}, EC ${fmtId(metrics.effluentEc, 2)} mS/cm). Kepatuhan tetap wajib diuji lab.`
+        : `Indikator pascanetralisasi AIT-202 berada dalam batas simulasi (pH ${fmtId(metrics.effluentPh, 2)}, EC ${fmtId(metrics.effluentEc, 2)} mS/cm); uji lab baku mutu tetap wajib.`,
     },
     PRESIPITASI: {
-      tag: 'CR-301 / CLOSED-LOOP DES',
-      title: 'Unit Presipitasi Logam Kritis & Regenerasi DES',
-      status: isTripped ? 'ISOLATED (Aliran Dihentikan)' : `Aktif (${metrics.effluentFlow} L/jam)`,
-      detail: `Memanen Li ${metrics.liRecovery}% (${metrics.recoveredLiCarbKg} kg Li₂CO₃/t) serta memulihkan ${metrics.desReusePct}% pelarut DES untuk siklus ulang.`,
+      tag: 'CR-301 / TARGET SIRKULAR',
+      title: 'Target Presipitasi Bertingkat & Regenerasi DES (Konseptual)',
+      status: isTripped ? 'ISOLATED (Aliran Dihentikan)' : `Simulasi Aliran (${fmtId(metrics.effluentFlow, 1)} L/jam)`,
+      detail: `Skenario ilustratif pemulihan Li (${fmtId(metrics.liRecovery, 1)}%) dan sirkulasi DES (${fmtId(metrics.desReusePct, 1)}%); pemisahan selektif & neraca massa masih perlu uji lab.`,
     },
     RETENSI: {
       tag: 'TK-901 FAIL-SAFE',
-      title: 'Tangki Retensi Darurat Zero-Spill',
+      title: 'Tangki Retensi Pengaman Cairan',
       status: isTripped ? 'MENERIMA ALIRAN BYPASS!' : 'Standby Siaga (0 L/jam)',
-      detail: 'Menampung sementara larutan non-komplian untuk netralisasi ulang tertutup agar tidak pernah bocor ke badan sungai.',
+      detail: 'Menampung sementara larutan yang melampaui ambang kendali untuk diolah ulang sebelum verifikasi baku mutu.',
     },
     TCLP: {
-      tag: 'SL-401 / UJI TCLP',
-      title: 'Gerbang Stabilisasi Residu Padat (PP No. 22/2021)',
-      status: `Lindi Co = ${metrics.tclpCoMgL} mg/L (Lolos Ambang)`,
-      detail: `Residu padat bebas logam labil dialihkan menjadi ${metrics.ceramicAggregateKg} kg/ton agregat keramik & filler beton non-struktural (zero waste).`,
+      tag: 'SL-401 / TARGET UJI TCLP',
+      title: 'Residu Padat & Target Uji TCLP PP 22/2021 (Terpisah dari Sensor Cair)',
+      status:
+        chemistry === 'LFP'
+          ? 'Umpan LFP (Perlu Uji TCLP Lab PP 22/2021)'
+          : `Estimasi Ni (Simulasi): ${fmtId(metrics.tclpNiSimMgL, 2)} mg/L — Bukan Hasil Uji TCLP`,
+      detail: 'Sensor pH/EC hanya memantau larutan; TCLP merupakan uji lab residu padat (Lampiran XI–XII PP 22/2021 untuk Ni, Cr⁶⁺, Cu, Pb; Co tidak tercantum di Lamp. XI).',
     },
   };
 
@@ -99,7 +109,7 @@ const DigitalTwinPID = memo(function DigitalTwinPID({
         <svg
           viewBox="0 0 940 385"
           role="img"
-          aria-label="Diagram P&ID Reaktor Hidrometalurgi LITHIO-AI"
+          aria-label="Diagram Alur P&ID Konseptual LITHIO-AI"
           style={{
             width: '100%',
             minWidth: '680px',
@@ -129,7 +139,6 @@ const DigitalTwinPID = memo(function DigitalTwinPID({
             </linearGradient>
           </defs>
 
-          {/* Subtle SCADA Grid */}
           <g stroke={c.grid} strokeWidth="1" opacity="0.7">
             {[64, 128, 192, 256, 320].map((y) => (
               <line key={y} x1="0" y1={y} x2="940" y2={y} />
@@ -139,124 +148,122 @@ const DigitalTwinPID = memo(function DigitalTwinPID({
             ))}
           </g>
 
-          {/* AI Control Orthogonal Telemetry Lines */}
           <path
-            d="M 222 109 L 222 36 L 244 36"
+            d="M 206 109 L 206 36 L 244 36"
             fill="none"
             stroke={c.cyan}
             strokeWidth="1.4"
             strokeDasharray="4 3"
             markerEnd="url(#arrCyan)"
           />
-          <line x1="408" y1="58" x2="408" y2="63" stroke={c.amber} strokeWidth="1.8" />
+          <line x1="363" y1="58" x2="363" y2="63" stroke={c.amber} strokeWidth="1.8" />
           <path
-            d="M 676 58 L 676 123"
+            d="M 678 58 L 678 123"
             fill="none"
             stroke={isTripped ? c.rose : c.cyan}
             strokeWidth="1.6"
             strokeDasharray="4 3"
             markerEnd={isTripped ? 'url(#arrRed)' : 'url(#arrCyan)'}
           />
-          <rect x="683" y="79" width="52" height="18" rx="4" fill={c.badgeBg} stroke={isTripped ? c.rose : c.axisLine} />
-          <text x="709" y="91" textAnchor="middle" fill={isTripped ? c.rose : c.cyan} fontSize="8.5" fontFamily="JetBrains Mono">
+          <rect x="685" y="79" width="52" height="18" rx="4" fill={c.badgeBg} stroke={isTripped ? c.rose : c.axisLine} />
+          <text x="711" y="91" textAnchor="middle" fill={isTripped ? c.rose : c.cyan} fontSize="8.5" fontFamily="JetBrains Mono">
             SIF-201
           </text>
 
-          {/* 1. AI INFERENCE BUS */}
-          <g {...a11yProps('AI', 'Inspeksi AI Inference Engine')}>
+          {/* 1. MODEL SIMULASI */}
+          <g {...a11yProps('AI', 'Inspeksi Model Simulasi')}>
             <rect
               x="245"
               y="14"
-              width="448"
+              width="450"
               height="44"
               rx="10"
               fill={justInjected ? c.precBg : c.aiBusBg}
               stroke={nodeStroke('AI', justInjected ? c.teal : c.cyan)}
               strokeWidth={selectedNode === 'AI' || justInjected ? '2.2' : '1.5'}
             />
-            <text x="469" y="31" textAnchor="middle" fill={c.textMain} fontSize="10.8" fontWeight="700">
-              AI INFERENCE ENGINE (XGBoost R² = 94,9% + HUKUM FICK)
+            <text x="470" y="31" textAnchor="middle" fill={c.textMain} fontSize="10.4" fontWeight="700">
+              MODEL TRANSFER KONSEPTUAL (R² = 0,949 + FICK I)
             </text>
-            <text x="469" y="47" textAnchor="middle" fill={justInjected ? c.teal : aiAuto ? c.emerald : c.amber} fontSize="9.2" fontFamily="JetBrains Mono">
+            <text x="470" y="47" textAnchor="middle" fill={justInjected ? c.teal : aiAuto ? c.emerald : c.amber} fontSize="9.1" fontFamily="JetBrains Mono">
               {justInjected
-                ? `DOSING POMPA P-101 AKTIF → DES SEGAR MASUK • SIKLUS #${batchCount}`
-                : `${aiAuto ? 'AUTO-OPTIMIZER: ON' : 'MANUAL SETPOINT'} • J = ${metrics.fickFlux} mmol/m²·s • SIKLUS #${batchCount}`}
+                ? `SIMULASI INJEKSI DES SEGAR (P-101) • SIKLUS #${batchCount}`
+                : `${aiAuto ? 'MODE SIMULASI: AUTO' : 'SETPOINT MANUAL'} • J = ${fmtId(metrics.fickFlux, 2)} mmol/m²·s • SIKLUS #${batchCount}`}
             </text>
           </g>
 
           {/* 2. FEED INPUT */}
           <g {...a11yProps('UMPAN', 'Inspeksi Sistem Umpan Reaktor')}>
             <rect
-              x="18"
+              x="16"
               y="102"
-              width="144"
+              width="140"
               height="106"
               rx="10"
               fill={c.cardFill}
               stroke={nodeStroke('UMPAN', c.amber)}
               strokeWidth={selectedNode === 'UMPAN' ? '2.2' : '1.5'}
             />
-            <text x="90" y="122" textAnchor="middle" fill={c.amber} fontSize="10.5" fontWeight="700">
-              UMPAN REAKTOR
+            <text x="86" y="122" textAnchor="middle" fill={c.amber} fontSize="10.4" fontWeight="700">
+              UMPAN SIMULASI
             </text>
-            <text x="90" y="140" textAnchor="middle" fill={c.textMain} fontSize="10" fontWeight="600">
+            <text x="86" y="140" textAnchor="middle" fill={c.textMain} fontSize="9.8" fontWeight="600">
               {chemistry} Black Mass
             </text>
-            <text x="90" y="157" textAnchor="middle" fill={c.textMuted} fontSize="9.2">
-              DES ChCl–Sitrat (2:1)
+            <text x="86" y="157" textAnchor="middle" fill={c.textMuted} fontSize="9.1">
+              DES Sitrat–ChCl (2:1)
             </text>
-            <text x="90" y="174" textAnchor="middle" fill={c.cyan} fontSize="9" fontFamily="JetBrains Mono">
-              Air: {waterWtPct} wt% • {pulpDensityGL} g/L
+            <text x="86" y="174" textAnchor="middle" fill={c.cyan} fontSize="8.8" fontFamily="JetBrains Mono">
+              Air: {waterWtPct}% berat • {pulpDensityGL} g/L
             </text>
-            <text x="90" y="191" textAnchor="middle" fill={c.textSub} fontSize="8.8" fontFamily="JetBrains Mono">
-              {metrics.flowIn} L/jam
+            <text x="86" y="191" textAnchor="middle" fill={c.textSub} fontSize="8.8" fontFamily="JetBrains Mono">
+              {fmtId(metrics.flowIn, 1)} L/jam
             </text>
           </g>
 
           {/* FEED PIPE */}
-          <line x1="162" y1="155" x2="281" y2="155" stroke={c.pipeActiveBg} strokeWidth="5" />
+          <line x1="156" y1="155" x2="250" y2="155" stroke={c.pipeActiveBg} strokeWidth="5" />
           <line
-            x1="162"
+            x1="156"
             y1="155"
-            x2="281"
+            x2="250"
             y2="155"
             stroke={c.cyan}
             strokeWidth="2.5"
             className={running ? 'pipe-flow' : ''}
             markerEnd="url(#arrCyan)"
           />
-          <rect x="188" y="109" width="68" height="30" rx="5" fill={c.badgeBg} stroke={c.orangeTag} strokeWidth="1.2" />
-          <text x="222" y="121" textAnchor="middle" fill={c.orangeTag} fontSize="8.3" fontFamily="JetBrains Mono" fontWeight="700">
+          <rect x="172" y="109" width="68" height="30" rx="5" fill={c.badgeBg} stroke={c.orangeTag} strokeWidth="1.2" />
+          <text x="206" y="121" textAnchor="middle" fill={c.orangeTag} fontSize="8.3" fontFamily="JetBrains Mono" fontWeight="700">
             FIT-101
           </text>
-          <text x="222" y="133" textAnchor="middle" fill={c.textSub} fontSize="8.3" fontFamily="JetBrains Mono">
+          <text x="206" y="133" textAnchor="middle" fill={c.textSub} fontSize="8.3" fontFamily="JetBrains Mono">
             AIT-101
           </text>
 
           {/* 3. REACTOR R-101 */}
-          <g {...a11yProps('R101', 'Inspeksi Reaktor Pelindian R-101')}>
+          <g {...a11yProps('R101', 'Inspeksi Simulasi Reaktor Pelindian R-101')}>
             <rect
-              x="286"
+              x="254"
               y="78"
-              width="244"
+              width="218"
               height="184"
               rx="16"
               fill={c.vesselShell}
               stroke={nodeStroke('R101', c.cyan)}
               strokeWidth={selectedNode === 'R101' ? '2.4' : '1.9'}
             />
-            <text x="408" y="96" textAnchor="middle" fill={c.cyan} fontSize="10.2" fontWeight="700">
-              REAKTOR R-101 (PELINDIAN DES)
+            <text x="363" y="96" textAnchor="middle" fill={c.cyan} fontSize="9.9" fontWeight="700">
+              REAKTOR R-101 (DES SIMULASI)
             </text>
 
-            <rect x="298" y="106" width="220" height="126" rx="9" fill={c.vesselInterior} stroke={c.axisLine} strokeWidth="1" />
-            <rect x="299" y={liquidTopY} width="218" height={liquidLevelH} rx="7" fill="url(#desLiquidGrad)" />
-            <line x1="299" y1={liquidTopY} x2="517" y2={liquidTopY} stroke={c.teal} strokeWidth="1.2" opacity="0.75" />
+            <rect x="266" y="106" width="194" height="126" rx="9" fill={c.vesselInterior} stroke={c.axisLine} strokeWidth="1" />
+            <rect x="267" y={liquidTopY} width="192" height={liquidLevelH} rx="7" fill="url(#desLiquidGrad)" />
+            <line x1="267" y1={liquidTopY} x2="459" y2={liquidTopY} stroke={c.teal} strokeWidth="1.2" opacity="0.75" />
 
-            {/* Side Saturation Bar */}
-            <rect x="303" y="112" width="7" height="114" rx="3" fill={c.badgeBg} stroke={c.axisLine} />
+            <rect x="271" y="112" width="7" height="114" rx="3" fill={c.badgeBg} stroke={c.axisLine} />
             <rect
-              x="304"
+              x="272"
               y={225 - Math.max(4, (112 * metrics.saturationPct) / 100)}
               width="5"
               height={Math.max(4, (112 * metrics.saturationPct) / 100)}
@@ -264,25 +271,22 @@ const DigitalTwinPID = memo(function DigitalTwinPID({
               fill={isSatWarn ? c.amber : c.emerald}
             />
 
-            {/* Vessel wall baffles */}
-            <rect x="315" y="114" width="3" height="106" fill={c.axisLine} opacity="0.6" />
-            <rect x="498" y="114" width="3" height="106" fill={c.axisLine} opacity="0.6" />
+            <rect x="283" y="114" width="3" height="106" fill={c.axisLine} opacity="0.6" />
+            <rect x="441" y="114" width="3" height="106" fill={c.axisLine} opacity="0.6" />
 
-            {/* Agitator Motor + Shaft + Turbine Impeller */}
-            <rect x="390" y="64" width="36" height="14" rx="4" fill={c.cardFillAlt} stroke={c.axisLine} />
-            <line x1="408" y1="78" x2="408" y2="206" stroke={c.textSub} strokeWidth="2.8" />
+            <rect x="345" y="64" width="36" height="14" rx="4" fill={c.cardFillAlt} stroke={c.axisLine} />
+            <line x1="363" y1="78" x2="363" y2="206" stroke={c.textSub} strokeWidth="2.8" />
             <g className={`impeller-blades ${running ? '' : 'paused'}`}>
-              <rect x="372" y="199" width="72" height="8" rx="3" fill={c.textSub} />
-              <rect x="372" y="195" width="7" height="16" rx="2" fill={c.textMuted} />
-              <rect x="437" y="195" width="7" height="16" rx="2" fill={c.textMuted} />
+              <rect x="327" y="199" width="72" height="8" rx="3" fill={c.textSub} />
+              <rect x="327" y="195" width="7" height="16" rx="2" fill={c.textMuted} />
+              <rect x="392" y="195" width="7" height="16" rx="2" fill={c.textMuted} />
             </g>
 
-            {/* Cathode particles & diffused Li ions */}
             {[
-              { cx: 334, cy: 186, r: 4.5 },
-              { cx: 356, cy: 214, r: 4 },
-              { cx: 462, cy: 184, r: 4.8 },
-              { cx: 482, cy: 212, r: 4.2 },
+              { cx: 300, cy: 186, r: 4.5 },
+              { cx: 320, cy: 214, r: 4 },
+              { cx: 412, cy: 184, r: 4.8 },
+              { cx: 428, cy: 212, r: 4.2 },
             ].map((pt, i) => (
               <g key={i}>
                 <circle cx={pt.cx} cy={pt.cy} r={pt.r} fill={c.axisLine} stroke={c.textMuted} strokeWidth="1" />
@@ -290,46 +294,69 @@ const DigitalTwinPID = memo(function DigitalTwinPID({
               </g>
             ))}
 
-            {/* HUD Inside Reactor */}
-            <rect x="323" y="122" width="170" height="48" rx="7" fill={c.hudBg} stroke={c.teal} strokeWidth="1.2" />
-            <text x="408" y="140" textAnchor="middle" fill={c.textMain} fontSize="9.1" fontFamily="JetBrains Mono">
-              T: {tempC.toFixed(1)} °C • η: {metrics.viscosityMpas} mPa·s
+            <rect x="288" y="122" width="150" height="48" rx="7" fill={c.hudBg} stroke={c.teal} strokeWidth="1.2" />
+            <text x="363" y="140" textAnchor="middle" fill={c.textMain} fontSize="8.8" fontFamily="JetBrains Mono">
+              T: {fmtId(tempC, 1)} °C • η: {fmtId(metrics.viscosityMpas, 2)} mPa·s
             </text>
-            <text x="408" y="157" textAnchor="middle" fill={isSatWarn ? c.amber : c.emerald} fontSize="9.1" fontFamily="JetBrains Mono">
-              D: {metrics.diffCoeff}e-10 • Jenuh: {metrics.saturationPct}%
+            <text x="363" y="157" textAnchor="middle" fill={isSatWarn ? c.amber : c.emerald} fontSize="8.7" fontFamily="JetBrains Mono">
+              Asumsi D: {fmtId(metrics.diffCoeff, 2)}e-10 • {fmtId(metrics.saturationPct, 1)}%
             </text>
 
-            {/* Heating Jacket */}
-            <rect x="302" y="238" width="212" height="18" rx="5" fill={c.badgeBg} stroke={heaterColor} strokeWidth="1.4" />
-            <text x="408" y="250" textAnchor="middle" fill={heaterColor} fontSize="8.8" fontWeight="700" fontFamily="JetBrains Mono">
-              JAKET PEMANAS TIC-101 ({tempC.toFixed(1)} °C)
+            <rect x="268" y="238" width="190" height="18" rx="5" fill={c.badgeBg} stroke={heaterColor} strokeWidth="1.4" />
+            <text x="363" y="250" textAnchor="middle" fill={heaterColor} fontSize="8.5" fontWeight="700" fontFamily="JetBrains Mono">
+              JAKET PEMANAS ({fmtId(tempC, 1)} °C)
             </text>
           </g>
 
-          {/* OUTLET PIPE -> AIT-202 -> XV-201 */}
-          <line x1="530" y1="155" x2="635" y2="155" stroke={c.pipeActiveBg} strokeWidth="5" />
+          {/* OUTLET PIPE -> NT-201 NETRALISASI -> AIT-202 -> XV-201 */}
+          <line x1="472" y1="155" x2="500" y2="155" stroke={c.pipeActiveBg} strokeWidth="5" />
+          <line x1="472" y1="155" x2="500" y2="155" stroke={c.cyan} strokeWidth="2.5" className={running ? 'pipe-flow' : ''} markerEnd="url(#arrCyan)" />
+
+          <g {...a11yProps('NT201', 'Inspeksi Unit Netralisasi NT-201')}>
+            <rect
+              x="504"
+              y="130"
+              width="66"
+              height="50"
+              rx="8"
+              fill={c.cardFill}
+              stroke={nodeStroke('NT201', c.cyan)}
+              strokeWidth={selectedNode === 'NT201' ? '2.2' : '1.4'}
+            />
+            <text x="537" y="148" textAnchor="middle" fill={c.cyan} fontSize="8.5" fontFamily="JetBrains Mono" fontWeight="700">
+              NT-201
+            </text>
+            <text x="537" y="162" textAnchor="middle" fill={c.textMain} fontSize="8.2" fontWeight="600">
+              Netralisasi
+            </text>
+            <text x="537" y="173" textAnchor="middle" fill={c.textMuted} fontSize="7.6" fontFamily="JetBrains Mono">
+              pH {fmtId(metrics.effluentPh, 2)}
+            </text>
+          </g>
+
+          <line x1="570" y1="155" x2="637" y2="155" stroke={c.pipeActiveBg} strokeWidth="5" />
           <line
-            x1="530"
+            x1="570"
             y1="155"
-            x2="635"
+            x2="637"
             y2="155"
             stroke={c.cyan}
             strokeWidth="2.5"
             className={running ? 'pipe-flow' : ''}
             markerEnd="url(#arrCyan)"
           />
-          <rect x="551" y="109" width="68" height="30" rx="5" fill={c.badgeBg} stroke={c.orangeTag} strokeWidth="1.2" />
-          <text x="585" y="121" textAnchor="middle" fill={c.orangeTag} fontSize="8.3" fontFamily="JetBrains Mono" fontWeight="700">
+          <rect x="576" y="109" width="58" height="30" rx="5" fill={c.badgeBg} stroke={c.orangeTag} strokeWidth="1.2" />
+          <text x="605" y="121" textAnchor="middle" fill={c.orangeTag} fontSize="8.1" fontFamily="JetBrains Mono" fontWeight="700">
             AIT-202
           </text>
-          <text x="585" y="133" textAnchor="middle" fill={c.textSub} fontSize="8.3" fontFamily="JetBrains Mono">
-            FIT-201
+          <text x="605" y="133" textAnchor="middle" fill={c.textSub} fontSize="8.1" fontFamily="JetBrains Mono">
+            pH / EC
           </text>
 
           {/* 4. SOLENOID VALVE XV-201 */}
           <g {...a11yProps('XV201', 'Inspeksi Katup Solenoid XV-201')}>
             <rect
-              x="640"
+              x="642"
               y="126"
               width="72"
               height="58"
@@ -338,22 +365,22 @@ const DigitalTwinPID = memo(function DigitalTwinPID({
               stroke={nodeStroke('XV201', isTripped ? c.rose : c.emerald)}
               strokeWidth={selectedNode === 'XV201' ? '2.4' : '1.9'}
             />
-            <text x="676" y="145" textAnchor="middle" fill={c.textMain} fontSize="9.8" fontWeight="700">
+            <text x="678" y="145" textAnchor="middle" fill={c.textMain} fontSize="9.8" fontWeight="700">
               XV-201
             </text>
-            <text x="676" y="161" textAnchor="middle" fill={isTripped ? c.rose : c.emerald} fontSize="8.8" fontFamily="JetBrains Mono" fontWeight="700">
+            <text x="678" y="161" textAnchor="middle" fill={isTripped ? c.rose : c.emerald} fontSize="8.8" fontFamily="JetBrains Mono" fontWeight="700">
               {isTripped ? 'TERTUTUP' : 'TERBUKA'}
             </text>
-            <text x="676" y="175" textAnchor="middle" fill={c.textMuted} fontSize="8" fontFamily="JetBrains Mono">
-              {isTripped ? 'INTERLOCK' : 'BYPASS OFF'}
+            <text x="678" y="175" textAnchor="middle" fill={c.textMuted} fontSize="8" fontFamily="JetBrains Mono">
+              {isTripped ? 'INTERLOCK' : 'SIAGA'}
             </text>
           </g>
 
           {/* BRANCH 1 PIPE: XV-201 -> PRESIPITASI */}
-          <path d="M 712 144 L 740 144 L 740 100 L 765 100" fill="none" stroke={isTripped ? c.pipeIdle : c.pipeActiveBg} strokeWidth="4.5" />
+          <path d="M 714 144 L 740 144 L 740 100 L 765 100" fill="none" stroke={isTripped ? c.pipeIdle : c.pipeActiveBg} strokeWidth="4.5" />
           {!isTripped && (
             <path
-              d="M 712 144 L 740 144 L 740 100 L 765 100"
+              d="M 714 144 L 740 144 L 740 100 L 765 100"
               fill="none"
               stroke={c.emerald}
               strokeWidth="2.4"
@@ -362,37 +389,37 @@ const DigitalTwinPID = memo(function DigitalTwinPID({
             />
           )}
 
-          {/* 5. PRECIPITATION & CLOSED-LOOP DES */}
-          <g {...a11yProps('PRESIPITASI', 'Inspeksi Unit Presipitasi & Loop DES')}>
+          {/* 5. PRECIPITATION & TARGET CLOSED-LOOP DES */}
+          <g {...a11yProps('PRESIPITASI', 'Inspeksi Target Presipitasi & Loop DES')}>
             <rect
               x="770"
               y="54"
-              width="152"
+              width="154"
               height="94"
               rx="10"
               fill={isTripped ? c.retBg : c.precBg}
               stroke={nodeStroke('PRESIPITASI', isTripped ? c.pipeIdle : c.emerald)}
               strokeWidth={selectedNode === 'PRESIPITASI' ? '2.2' : '1.6'}
             />
-            <text x="846" y="74" textAnchor="middle" fill={isTripped ? c.textMuted : c.emerald} fontSize="9.8" fontWeight="700">
-              PRESIPITASI &amp; LOOP
+            <text x="847" y="74" textAnchor="middle" fill={isTripped ? c.textMuted : c.emerald} fontSize="9.4" fontWeight="700">
+              TARGET PRESIPITASI
             </text>
-            <text x="846" y="92" textAnchor="middle" fill={c.textMain} fontSize="9.2">
-              Li₂CO₃ + Ni/Co/Mn
+            <text x="847" y="92" textAnchor="middle" fill={c.textMain} fontSize="8.9">
+              {chemistry === 'LFP' ? 'Li₂CO₃ (Umpan LFP)' : 'Li₂CO₃ & Ni/Co/Mn'}
             </text>
-            <text x="846" y="108" textAnchor="middle" fill={c.textMuted} fontSize="8.9">
-              Regenerasi DES ({metrics.desReusePct}%)
+            <text x="847" y="108" textAnchor="middle" fill={c.textMuted} fontSize="8.6">
+              Simulasi DES ({fmtId(metrics.desReusePct, 1)}%)
             </text>
-            <text x="846" y="126" textAnchor="middle" fill={isTripped ? c.textMuted : c.emerald} fontSize="8.8" fontFamily="JetBrains Mono">
-              pH {metrics.effluentPh} • EC {metrics.effluentEc}
+            <text x="847" y="126" textAnchor="middle" fill={isTripped ? c.textMuted : c.emerald} fontSize="8.6" fontFamily="JetBrains Mono">
+              pH {fmtId(metrics.effluentPh, 2)} • EC {fmtId(metrics.effluentEc, 2)}
             </text>
           </g>
 
           {/* BRANCH 2 PIPE: XV-201 -> RETENTION TANK */}
-          <path d="M 712 166 L 740 166 L 740 218 L 765 218" fill="none" stroke={isTripped ? c.rose : c.pipeIdle} strokeWidth="4.5" />
+          <path d="M 714 166 L 740 166 L 740 218 L 765 218" fill="none" stroke={isTripped ? c.rose : c.pipeIdle} strokeWidth="4.5" />
           {isTripped && (
             <path
-              d="M 712 166 L 740 166 L 740 218 L 765 218"
+              d="M 714 166 L 740 166 L 740 218 L 765 218"
               fill="none"
               stroke={c.rose}
               strokeWidth="2.5"
@@ -406,30 +433,29 @@ const DigitalTwinPID = memo(function DigitalTwinPID({
             <rect
               x="770"
               y="176"
-              width="152"
+              width="154"
               height="86"
               rx="10"
               fill={isTripped ? c.retTripBg : c.retBg}
               stroke={nodeStroke('RETENSI', isTripped ? c.rose : c.axisLine)}
               strokeWidth={selectedNode === 'RETENSI' ? '2.2' : '1.6'}
             />
-            <text x="846" y="196" textAnchor="middle" fill={isTripped ? c.rose : c.textMain} fontSize="9.8" fontWeight="700">
+            <text x="847" y="196" textAnchor="middle" fill={isTripped ? c.rose : c.textMain} fontSize="9.6" fontWeight="700">
               TANGKI RETENSI
             </text>
-            <text x="846" y="214" textAnchor="middle" fill={isTripped ? c.rose : c.textMuted} fontSize="9">
-              {isTripped ? 'ALIRAN DIALIHKAN!' : 'Standby Fail-Safe'}
+            <text x="847" y="214" textAnchor="middle" fill={isTripped ? c.rose : c.textMuted} fontSize="8.9">
+              {isTripped ? 'ALIRAN DIALIHKAN!' : 'Standby Pengaman'}
             </text>
-            <text x="846" y="230" textAnchor="middle" fill={c.textMuted} fontSize="8.8">
-              Zero Liquid Discharge
+            <text x="847" y="230" textAnchor="middle" fill={c.textMuted} fontSize="8.6">
+              Tampungan Non-Komplian
             </text>
-            <text x="846" y="246" textAnchor="middle" fill={isTripped ? c.rose : c.textMuted} fontSize="8.4" fontFamily="JetBrains Mono">
-              PP No. 22/2021 Guard
+            <text x="847" y="246" textAnchor="middle" fill={isTripped ? c.rose : c.textMuted} fontSize="8.2" fontFamily="JetBrains Mono">
+              Simulasi PP No. 22/2021
             </text>
           </g>
 
-          {/* Retention Rework Return Pipe */}
           <path
-            d="M 770 250 L 548 250 L 533 226"
+            d="M 770 250 L 537 250 L 537 184"
             fill="none"
             stroke={isTripped ? c.rose : c.pipeIdle}
             strokeWidth="1.6"
@@ -438,26 +464,28 @@ const DigitalTwinPID = memo(function DigitalTwinPID({
           />
 
           {/* 7. SOLID RESIDUE -> TCLP GATE */}
-          <line x1="408" y1="262" x2="408" y2="296" stroke={c.violet} strokeWidth="2.4" markerEnd="url(#arrViolet)" />
-          <g {...a11yProps('TCLP', 'Inspeksi Gerbang Stabilisasi Residu TCLP')}>
+          <line x1="363" y1="262" x2="363" y2="296" stroke={c.violet} strokeWidth="2.4" markerEnd="url(#arrViolet)" />
+          <g {...a11yProps('TCLP', 'Inspeksi Residu dan Target Uji TCLP')}>
             <rect
-              x="248"
+              x="185"
               y="300"
-              width="320"
+              width="356"
               height="62"
               rx="10"
               fill={c.tclpBg}
               stroke={nodeStroke('TCLP', c.violet)}
               strokeWidth={selectedNode === 'TCLP' ? '2.2' : '1.6'}
             />
-            <text x="408" y="320" textAnchor="middle" fill={c.violet} fontSize="10" fontWeight="700">
-              RESIDU PADAT &amp; GERBANG UJI TCLP (PP 22/2021)
+            <text x="363" y="320" textAnchor="middle" fill={c.violet} fontSize="9.4" fontWeight="700">
+              RESIDU PADAT &amp; TARGET UJI TCLP (TERPISAH DARI pH/EC)
             </text>
-            <text x="408" y="337" textAnchor="middle" fill={c.textMain} fontSize="9">
-              Stabilisasi → Lindi Co {metrics.tclpCoMgL} mg/L → Lolos TCLP
+            <text x="363" y="337" textAnchor="middle" fill={c.textMain} fontSize="8.6">
+              {chemistry === 'LFP'
+                ? 'Uji TCLP lab PP 22/2021 tetap wajib dilakukan fisik'
+                : `Estimasi Ni (Simulasi): ${fmtId(metrics.tclpNiSimMgL, 2)} mg/L — Bukan Hasil Uji TCLP`}
             </text>
-            <text x="408" y="352" textAnchor="middle" fill={c.violet} fontSize="8.8" fontFamily="JetBrains Mono">
-              Valorisasi: {metrics.ceramicAggregateKg} kg Agregat Keramik Non-Struktural / ton
+            <text x="363" y="352" textAnchor="middle" fill={c.violet} fontSize="8.2" fontFamily="JetBrains Mono">
+              Acuan Lab PP 22/2021 Lamp. XI–XII (Ni ≤ 3,5; Cr⁶⁺, Cu, Pb)
             </text>
           </g>
         </svg>
